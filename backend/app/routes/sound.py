@@ -87,12 +87,15 @@ def _parse_min_score() -> float:
 def _decode_audio(blob: bytes, mime: str, filename: str):
     """
     Decode an audio blob to (mono float32 numpy array, sample_rate).
-    Returns (None, None) when decoding fails. Uses librosa (ffmpeg-backed
-    for WebM/opus). Never persists audio to disk longer than needed.
+    Returns (None, None) when decoding fails.
+
+    Order: stdlib WAV → PyAV (WebM/opus and anything else; PyAV bundles
+    ffmpeg libraries so no system ffmpeg is required) → librosa fallback.
+    Audio is processed in memory and never persisted.
     """
     import numpy as np
 
-    # Raw WAV can be decoded without ffmpeg via the stdlib.
+    # Raw WAV can be decoded without any dependency via the stdlib.
     if mime in ("audio/wav", "audio/x-wav") or filename.lower().endswith(".wav"):
         try:
             import wave
@@ -102,17 +105,46 @@ def _decode_audio(blob: bytes, mime: str, filename: str):
                 width = w.getsampwidth()
                 rate = w.getframerate()
                 frames = w.readframes(w.getnframes())
-            if width != 2:
-                # Fall through to librosa for non-16-bit WAV.
-                return _decode_with_librosa(blob)
-            samples = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
-            if channels > 1:
-                samples = samples.reshape(-1, channels).mean(axis=1)
-            return samples, rate
-        except Exception:  # noqa: BLE001
-            return _decode_with_librosa(blob)
+            if width == 2:
+                samples = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
+                if channels > 1:
+                    samples = samples.reshape(-1, channels).mean(axis=1)
+                return samples, rate
+        except Exception:  # noqa: BLE001 — fall through to PyAV
+            pass
 
+    decoded = _decode_with_pyav(blob)
+    if decoded is not None:
+        return decoded
     return _decode_with_librosa(blob)
+
+
+def _decode_with_pyav(blob: bytes):
+    """Decode any container/codec (opus in WebM included) via PyAV in memory."""
+    try:
+        import av
+        import numpy as np
+
+        container = av.open(io.BytesIO(blob))
+        chunks = []
+        sample_rate = None
+        for frame in container.decode(audio=0):
+            sample_rate = frame.sample_rate
+            array = frame.to_ndarray().astype(np.float32)
+            if array.ndim == 2:  # planar: (channels, samples)
+                array = array.mean(axis=0)
+            else:  # packed: (1, samples * channels) interleaved
+                channels = len(frame.layout.channels)
+                if channels > 1:
+                    array = array.reshape(-1, channels).mean(axis=1)
+            chunks.append(array)
+        container.close()
+        if not chunks:
+            return None
+        waveform = np.concatenate(chunks)
+        return waveform, sample_rate or 16_000
+    except Exception:  # noqa: BLE001 — fall back to librosa
+        return None
 
 
 def _decode_with_librosa(blob: bytes):

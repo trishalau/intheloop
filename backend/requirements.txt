@@ -11,7 +11,8 @@ tensorflow==2.22.0          # Python 3.13 support; CPU-only inference
 tensorflow-hub==0.16.1      # YAMNet model loader
 setuptools<81               # tensorflow-hub needs pkg_resources
 numpy<2.2
-librosa==0.11.0             # WebM/opus + WAV decoding, resampling
+av==19.0.2                  # in-memory audio decode (bundles ffmpeg libs — WebM/opus chunks)
+librosa==0.11.0             # WAV decoding fallback + resampling
 soundfile>=0.13
 
 # Testing

@@ -1,0 +1,36 @@
+<!doctype html>
+<html><body>
+<h3>Chunk capture + upload probe</h3>
+<pre id="log"></pre>
+<script>
+const log = (m) => { document.getElementById('log').textContent += m + "\n"; };
+(async () => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    // Record exactly like the service: 1s window, fresh recorder
+    const rec = new MediaRecorder(stream);
+    let chunks = [];
+    rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+    rec.onstop = async () => {
+      const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+      log("blob: " + blob.size + " bytes, type=" + blob.type);
+      // POST to debug endpoint
+      const form = new FormData();
+      form.append('file', blob, 'chunk.webm');
+      const res = await fetch('http://localhost:8000/api/audio/debug-chunk', { method: 'POST', body: form });
+      log("debug upload: " + res.status);
+      // Also POST to the real classify endpoint
+      const form2 = new FormData();
+      form2.append('file', blob, 'chunk.webm');
+      const res2 = await fetch('http://localhost:8000/api/audio/classify', { method: 'POST', body: form2 });
+      const body = await res2.text();
+      log("classify: " + res2.status + " " + body.slice(0, 300));
+      stream.getTracks().forEach(t => t.stop());
+    };
+    rec.start();
+    log("recording 1s window, mime=" + rec.mimeType);
+    setTimeout(() => rec.stop(), 1000);
+  } catch (e) { log("ERROR: " + e); }
+})();
+</script>
+</body></html>

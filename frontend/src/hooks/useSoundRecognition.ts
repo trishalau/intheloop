@@ -18,14 +18,11 @@ const MAX_HISTORY = 100
 export interface SoundPrefs {
   /** Disabled categories — no notifications or history for these. */
   disabledCategories: string[]
-  /** Categories that trigger a full-screen alert. */
-  fullscreenCategories: string[]
   showScores: boolean
 }
 
 export const DEFAULT_PREFS: SoundPrefs = {
   disabledCategories: [],
-  fullscreenCategories: [],
   showScores: false,
 }
 
@@ -51,13 +48,13 @@ export function useSoundRecognition() {
         storageService.set(HISTORY_KEY, next)
         return next
       })
-      const fullscreen = prefsRef.current.fullscreenCategories.includes(event.category)
+      // Full-screen presentation follows the global notification-style
+      // setting (Settings → Notifications).
       notificationService.notify({
         title: event.category,
         body: event.hint,
         moduleId: 'hear-home',
-        tone: fullscreen ? 'alert' : 'success',
-        fullscreen,
+        tone: 'success',
       })
       activityService.record({
         moduleId: 'hear-home',

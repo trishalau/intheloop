@@ -10,6 +10,12 @@
 
 import { api } from './api'
 
+/** Minimal console logger (service layer has no UI context). */
+const logger = {
+  warn: (...args: unknown[]) => console.warn('[soundRecognition]', ...args),
+  info: (...args: unknown[]) => console.info('[soundRecognition]', ...args),
+}
+
 export interface SoundCategory {
   category: string
   score: number
@@ -102,6 +108,7 @@ const soundRecognitionService = {
   status: 'idle' as PipelineStatus,
   recorder: null as MediaRecorder | null,
   stream: null as MediaStream | null,
+  chunkTimer: null as ReturnType<typeof setTimeout> | null,
   activeRequests: 0,
   movingScores: new Map<string, number[]>(),
   lastEventAt: new Map<string, number>(),
@@ -171,32 +178,69 @@ const soundRecognitionService = {
       : MediaRecorder.isTypeSupported('audio/webm')
         ? 'audio/webm'
         : ''
-    const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream)
-    this.recorder = recorder
 
-    let chunkBlobs: Blob[] = []
-    recorder.ondataavailable = (e) => {
-      if (e.data && e.data.size > 0) chunkBlobs.push(e.data)
-    }
-    recorder.onerror = () => {
-      this.setStatus('interrupted')
-    }
     // If the mic track dies (device change, page suspension), reflect it.
     stream.getAudioTracks().forEach((track) => {
       track.addEventListener('ended', () => {
-        if (this.recorder) this.setStatus('interrupted')
+        if (this.stream) this.setStatus('interrupted')
       })
     })
 
-    recorder.onstop = () => {
-      const blob = new Blob(chunkBlobs, { type: recorder.mimeType || 'audio/webm' })
-      chunkBlobs = []
-      if (blob.size > 0 && !this.paused) void this.classifyChunk(blob)
-    }
-
-    recorder.start(CHUNK_MS)
     this.setStatus('listening')
+    // Chunk loop: a fresh MediaRecorder per window. Timeslice mode
+    // (start(1000)) fires ondataavailable every second but onstop only
+    // at the end — and non-first timeslice blobs lack WebM headers, so
+    // they can't be decoded individually. Starting a new recorder each
+    // window yields a complete, self-contained file per chunk.
+    // (Must be called AFTER status becomes 'listening' — the loop's
+    // entry guard checks it.)
+    this.recursiveChunk(mimeType)
     return true
+  },
+
+  /** Record one CHUNK_MS window, classify it, then chain the next window. */
+  recursiveChunk(mimeType: string) {
+    const stream = this.stream
+    const currentStatus = this.status as PipelineStatus
+    if (!stream || (currentStatus !== 'listening' && currentStatus !== 'paused')) return
+    if (currentStatus === 'paused') {
+      // While paused, idle until resumed, then restart chunking.
+      this.chunkTimer = setTimeout(() => this.recursiveChunk(mimeType), 500)
+      return
+    }
+    let chunks: Blob[] = []
+    let recorder: MediaRecorder
+    try {
+      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream)
+    } catch {
+      this.setStatus('interrupted')
+      return
+    }
+    this.recorder = recorder
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data)
+    }
+    recorder.onerror = () => this.setStatus('interrupted')
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
+      chunks = []
+      if (blob.size > 0) void this.classifyChunk(blob)
+      // Chain the next window while still listening or paused.
+      const s = this.status as PipelineStatus
+      if (s === 'listening' || s === 'paused') {
+        this.chunkTimer = setTimeout(() => this.recursiveChunk(mimeType), 50)
+      }
+    }
+    recorder.start()
+    this.chunkTimer = setTimeout(() => {
+      if (recorder.state === 'recording') {
+        try {
+          recorder.stop()
+        } catch {
+          /* already stopping */
+        }
+      }
+    }, CHUNK_MS)
   },
 
   pause() {
@@ -211,8 +255,12 @@ const soundRecognitionService = {
     this.setStatus('listening')
   },
 
-  /** Fully stop: recorder, mic stream and state. */
+  /** Fully stop: recorder, chain timer, mic stream and state. */
   stop() {
+    if (this.chunkTimer !== null) {
+      clearTimeout(this.chunkTimer)
+      this.chunkTimer = null
+    }
     if (this.recorder && this.recorder.state !== 'inactive') {
       try {
         this.recorder.stop()
@@ -279,8 +327,15 @@ const soundRecognitionService = {
       this.processDetections(result)
     } catch (err) {
       const status = (err as { status?: number }).status
-      if (status === 503) this.setStatus('model-unavailable')
-      else this.setStatus('network-error')
+      if (status === 503) {
+        this.setStatus('model-unavailable')
+      } else if (status === 400) {
+        // Decode failure (e.g. an unusable chunk) — skip this chunk but
+        // KEEP listening; monitoring must not stop over one bad window.
+        logger.warn('chunk rejected (decode failure); continuing')
+      } else {
+        this.setStatus('network-error')
+      }
       // Brief backoff so a dead backend isn't hammered every second.
       await new Promise((r) => setTimeout(r, 2000))
     } finally {

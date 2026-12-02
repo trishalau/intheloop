@@ -5,7 +5,6 @@ import {
   Eye,
   EyeOff,
   History,
-  Maximize2,
   Pause,
   Play,
   Settings2,
@@ -266,7 +265,6 @@ export default function HearHome() {
                   const visual = categoryVisual(cat)
                   const Icon = visual.icon
                   const disabled = prefs.disabledCategories.includes(cat)
-                  const fullscreen = prefs.fullscreenCategories.includes(cat)
                   return (
                     <li key={cat} className="flex items-center gap-3 rounded-xl border border-ink/10 bg-surface/50 px-4 py-3">
                       <label className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
@@ -286,25 +284,6 @@ export default function HearHome() {
                         <Icon size={18} aria-hidden="true" className="text-purple-deep shrink-0" />
                         <span className="font-medium text-ink truncate">{visual.label}</span>
                       </label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updatePrefs({
-                            fullscreenCategories: fullscreen
-                              ? prefs.fullscreenCategories.filter((c) => c !== cat)
-                              : [...prefs.fullscreenCategories, cat],
-                          })
-                        }
-                        aria-pressed={fullscreen}
-                        aria-label={`${visual.label}: ${t('modules.hear-home.fullscreenAlert')}`}
-                        title={t('modules.hear-home.fullscreenAlert')}
-                        className={cn(
-                          'grid place-items-center w-9 h-9 rounded-lg transition-colors',
-                          fullscreen ? 'bg-purple-deep text-white' : 'bg-white border border-ink/10 text-ink-soft hover:text-ink',
-                        )}
-                      >
-                        <Maximize2 size={16} aria-hidden="true" />
-                      </button>
                     </li>
                   )
                 })}
