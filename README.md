@@ -19,7 +19,7 @@ Existing tools are fragmented, technical and rarely multilingual. InTheLoop brin
 - Enable deaf individuals to understand their surroundings.
 - Help users participate in family and group conversations.
 - Bridge communication gaps between deaf and hearing individuals.
-- Support accessible video calls through AI-assisted sign recognition.
+- Compose messages through American Sign Language dictation instead of typing.
 - Promote independence in everyday activities.
 - Provide an intuitive, accessible and multilingual user experience.
 
@@ -35,7 +35,7 @@ Existing tools are fragmented, technical and rarely multilingual. InTheLoop brin
 | --- | --- | --- |
 | **HearHome** | Environmental sound awareness — make sounds around you visible | 2 |
 | **TalkTogether** | Inclusive conversations with live captions and AI summaries | 3 |
-| **SignBridge** | Accessible video calls + Malaysian Sign Language (BIM) sign-to-text | 4 |
+| **SignBridge** | ASL dictation — sign naturally and turn your signing into written messages | 4 |
 | **SpeakForMe** | Two-way communication: type-to-speech with quick phrases | 1 |
 | **VoiceBridge** | Understand voice messages: transcription, translation, summaries | 5 |
 | **ClearVisit** | Navigate appointments with accessible communication | 5 |
@@ -106,53 +106,55 @@ python run.py               # backend  → http://localhost:8000
 | `APP_ENV` | backend | `development` / `test` / `production` |
 | `PORT` | backend | Listen port (default 8000) |
 | `SECRET_KEY` | backend | Set a random value in production |
-| `GEMINI_API_KEY` | backend | Optional in Phase 1 — enables Gemini features |
+| `GEMINI_API_KEY` | backend | Optional — enables Gemini features |
 | `GEMINI_MODEL` | backend | Defaults to `gemini-2.0-flash` |
 | `FRONTEND_URL` | backend | Allowed CORS origin |
-| `SUPABASE_*`, `LIVEKIT_*` | backend | Unused in Phase 1; backend starts without them |
+| `SUPABASE_*` | backend | Unused so far; backend starts without them |
+| `SENSIFAI_API_KEY`, `SIGN_SPEAK_API_KEY` | backend | ASL recognition (Phase 4) — see docs/asl_provider_research.md |
 
 Never commit real credentials. `.env` files are gitignored.
 
 ## Optional database setup
 
-Phase 1 runs fully without a remote database (guest mode, local storage only). When you are ready:
+Phases 1–2 run fully without a remote database (guest mode, local storage only). When you are ready:
 
 1. Create a project at [supabase.com](https://supabase.com).
 2. Run `database/migrations/001_initial_schema.sql`, then `002_rls_policies.sql` in the SQL editor.
 3. Fill `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `backend/.env`.
 
-## Current implementation status (Phase 1)
+## Current implementation status (Phase 2)
 
 **Working today:**
 
 - Responsive dashboard, desktop sidebar + mobile bottom nav, all seven module pages.
 - Functional accessibility settings (text size, high contrast, reduced motion) applied app-wide and persisted.
 - Full internationalisation: English, Bahasa Melayu, Mandarin.
-- Real microphone access with live audio-level visualisation (HearHome).
-- Real camera preview with front/rear flip (SignBridge).
+- **HearHome — real environmental sound recognition:** live microphone → 1-second chunks → backend YAMNet inference → 15 sound categories (doorbell, knocking, phone, alarm, dog, cat, water, speech…) → accessible visual notifications with vibration, sound history, and per-category enable/disable preferences. Confidence filtering, temporal smoothing and duplicate suppression included.
+- **SignBridge — ASL dictation (revised):** camera preview with framing guidance, message composition with edit / remove-last / copy / speak / share, and a typed fallback. An ASL provider abstraction is prepared for Phase 4 (video calling removed from scope).
 - Browser text-to-speech, preset phrases with copy + speak, full-screen display (SpeakForMe, dashboard).
 - Audio file selection with type/size validation (VoiceBridge).
 - Appointment notes/questions with local persistence (ClearVisit).
 - Local activity history — genuine completed actions only.
-- Flask backend: health/config/capabilities endpoints, honest 501s for future routes, Gemini service foundation.
-- 26 frontend tests and 23 backend tests, all passing; production build succeeds.
+- Flask backend: health/config/capabilities endpoints, `POST /api/audio/classify` (real YAMNet inference, in-memory WebM/opus decoding via PyAV), honest 501s for future routes, Gemini service foundation.
+- 31 frontend tests and 42 backend tests, all passing; production build succeeds.
 
-**Not yet implemented (clearly labelled in the UI):** sound classification, live transcription, AI summaries, sign recognition, video calling, voice message processing, queue matching.
+**Not yet implemented (clearly labelled in the UI):** live transcription, AI summaries, ASL recognition (Phase 4 — provider researched, see docs/asl_provider_research.md), voice message processing, queue matching.
 
 ## Known limitations
 
 - Guest mode only: no accounts; all data stays in browser localStorage.
 - Speech recognition (Web Speech API) is Chrome/Edge-only and not yet wired up.
-- Sign recognition requires a BIM dataset that is still being sourced (see architecture doc).
+- YAMNet confidence thresholds are starting points — tune with real household sounds.
+- Browser background listening for HearHome is throttled on mobile; the UI reflects the interrupted state.
+- ASL recognition is not connected until Phase 4; Sensifai latency is unverified (see docs/asl_provider_research.md).
 - No offline capability yet beyond what the browser caches.
-- Browser background listening for HearHome will be limited on mobile — see feasibility notes.
 
 ## Development roadmap
 
-1. **Phase 1 — Project foundation and architecture** ✅ (this)
-2. **Phase 2 — HearHome environmental sound recognition** (YAMNet)
+1. **Phase 1 — Project foundation and architecture** ✅
+2. **Phase 2 — HearHome environmental sound recognition + SignBridge ASL revision** ✅ (current)
 3. **Phase 3 — TalkTogether and SpeakForMe** (live captions, AI summaries, TTS polish)
-4. **Phase 4 — SignBridge** (MediaPipe landmarks, BIM sign recognition, video calls)
+4. **Phase 4 — SignBridge** (conversational ASL recognition via an external provider — see docs/asl_provider_research.md)
 5. **Phase 5 — VoiceBridge, ClearVisit and QueueSense**
 6. **Phase 6 — Platform integration, accessibility refinement, deployment**
 7. **Phase 7 — Real-user validation, bug fixing, hackathon submission**
