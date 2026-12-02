@@ -119,6 +119,7 @@ class SoundClassificationService:
         self._label_to_category: dict[str, str] = {}
         self._load_lock = threading.Lock()
         self._load_error: str | None = None
+        self._loading = False
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -130,6 +131,32 @@ class SoundClassificationService:
     @property
     def load_error(self) -> str | None:
         return self._load_error
+
+    @property
+    def loading(self) -> bool:
+        """True while a background startup load is in progress."""
+        return self._loading
+
+    def start_background_load(self) -> None:
+        """Kick off model loading in a daemon thread at app startup.
+
+        Loading YAMNet takes several seconds (TF import + weights + warm-up);
+        doing it eagerly in a background thread means the first user request
+        finds the model ready instead of reporting it unavailable.
+        """
+        if self._model is not None or self._loading or self._load_error is not None:
+            return
+        self._loading = True
+
+        def _load():
+            try:
+                self.ensure_loaded()
+            except RuntimeError:
+                pass  # load_error recorded; surfaced via status()/capabilities
+            finally:
+                self._loading = False
+
+        threading.Thread(target=_load, name="yamnet-loader", daemon=True).start()
 
     def ensure_loaded(self) -> None:
         """Load the model if needed. Raises RuntimeError on failure."""
@@ -247,6 +274,7 @@ class SoundClassificationService:
         """Cheap readiness report for the capabilities endpoint."""
         return {
             "available": self.available,
+            "loading": self._loading,
             "model": "yamnet",
             "classes": len(self._class_names),
             "categories": list(CATEGORY_LABELS.keys()),

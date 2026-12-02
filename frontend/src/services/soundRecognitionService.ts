@@ -139,7 +139,7 @@ const soundRecognitionService = {
     this.paused = false
 
     this.setStatus('model-loading')
-    const modelReady = await this.probeModel()
+    const modelReady = await this.probeModelWithRetry()
     if (!modelReady) {
       this.setStatus('model-unavailable')
       return false
@@ -231,7 +231,7 @@ const soundRecognitionService = {
 
   // -- model probe --------------------------------------------------------
 
-  /** Ask the backend whether YAMNet is loaded (no audio sent). */
+  /** Ask the backend whether YAMNet is ready (no audio sent). */
   async probeModel(): Promise<boolean> {
     try {
       const caps = await api.capabilities()
@@ -239,6 +239,33 @@ const soundRecognitionService = {
     } catch {
       return false
     }
+  },
+
+  /**
+   * Probe with patience: the backend loads YAMNet in a background thread
+   * at startup, so an immediate 'not available' may just mean 'still
+   * loading' (sound_model.loading = true). Retry for up to ~15 s before
+   * declaring the model unavailable.
+   */
+  async probeModelWithRetry(totalMs = 15_000): Promise<boolean> {
+    const started = Date.now()
+    let sawLoading = false
+    while (Date.now() - started < totalMs) {
+      try {
+        const caps = await api.capabilities()
+        if (caps.features?.audio_classify === true) return true
+        const loading = (caps as { sound_model?: { loading?: boolean } }).sound_model?.loading
+        if (loading) sawLoading = true
+        else if (sawLoading) {
+          // Was loading, stopped, still unavailable → genuine failure.
+          return false
+        }
+      } catch {
+        return false // backend unreachable — not a loading state
+      }
+      await new Promise((r) => setTimeout(r, 1_500))
+    }
+    return false
   },
 
   // -- classification + post-processing ------------------------------------

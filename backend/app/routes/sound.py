@@ -27,7 +27,9 @@ def classify_audio():
     """
     service = get_sound_service()
 
-    # Model readiness short-circuit (honest unavailable, never fake results).
+    # Model readiness: if a background startup load is still running,
+    # wait briefly for it instead of failing the request. Real load
+    # failures return an honest 503 — never fake results.
     if not service.available:
         try:
             service.ensure_loaded()

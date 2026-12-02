@@ -54,7 +54,9 @@ def capabilities():
 
     sound_status = get_sound_service().status()
     features = {
-        # Phase 2: HearHome sound classification is implemented.
+        # Phase 2: HearHome sound classification. True only once the model
+        # has actually finished loading (a lazy-load 'false' would wrongly
+        # tell clients the feature doesn't exist).
         "audio_classify": sound_status["available"],
         # Everything below is honestly false until its phase lands.
         "speech_transcribe": False,  # Phase 3 (Whisper)

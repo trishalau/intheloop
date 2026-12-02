@@ -90,3 +90,23 @@ class TestClassifyEndpoint:
         # Model is lazily loaded — after classify tests it must be available.
         assert body["sound_model"]["available"] is True
         assert body["features"]["audio_classify"] is True
+
+
+class TestBackgroundLoad:
+    def test_status_reports_loading_flag(self, client):
+        from app.services.sound_service import get_sound_service
+
+        service = get_sound_service()
+        status = service.status()
+        assert isinstance(status["loading"], bool)
+        # After the classify tests above, the model must be loaded.
+        assert status["available"] is True
+        assert status["loading"] is False
+
+    def test_start_background_load_is_idempotent(self, client):
+        from app.services.sound_service import get_sound_service
+
+        service = get_sound_service()
+        # Already loaded → no-op, must not spawn or error.
+        service.start_background_load()
+        assert service.available is True

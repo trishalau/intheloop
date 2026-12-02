@@ -79,6 +79,14 @@ export interface CapabilitiesResponse {
   gemini: boolean
   database: boolean
   features: Record<string, boolean>
+  sound_model?: {
+    available: boolean
+    loading: boolean
+    model: string
+    classes: number
+    categories: string[]
+    error: string | null
+  }
 }
 
 export const api = {
