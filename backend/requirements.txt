@@ -1,4 +1,4 @@
-# InTheLoop backend — Phase 1 dependencies
+# InTheLoop backend — Phase 2 dependencies
 # Python 3.11+ recommended (developed and tested on 3.13)
 
 flask==3.1.2
@@ -6,14 +6,19 @@ flask-cors==6.0.1
 python-dotenv==1.1.1
 requests==2.32.5
 
+# Sound classification (HearHome, Phase 2)
+tensorflow==2.22.0          # Python 3.13 support; CPU-only inference
+tensorflow-hub==0.16.1      # YAMNet model loader
+setuptools<81               # tensorflow-hub needs pkg_resources
+numpy<2.2
+librosa==0.11.0             # WebM/opus + WAV decoding, resampling
+soundfile>=0.13
+
 # Testing
 pytest==8.4.2
 
 # --- Later phases (do NOT install yet) ---
-# tensorflow / tensorflow-hub        (Phase 2: YAMNet)
-# numpy, librosa or scipy            (Phase 2: audio preprocessing)
 # openai-whisper or faster-whisper   (Phase 3: transcription)
 # google-generativeai                (Phase 3+: optional Gemini SDK)
-# mediapipe                          (Phase 4: landmarks)
 # supabase                           (when accounts/DB land)
-# livekit-api                        (Phase 4: video calling)
+# sign-speak SDK / web client        (Phase 4: ASL recognition — see docs/asl_provider_research.md)

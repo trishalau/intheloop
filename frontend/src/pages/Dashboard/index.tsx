@@ -156,7 +156,7 @@ export default function Dashboard() {
     () => ({
       'hear-home': t('dashboard.startListening'),
       'talk-together': t('dashboard.startConversation'),
-      'sign-bridge': t('dashboard.startCall'),
+      'sign-bridge': t('dashboard.startSigning'),
     }),
     [t],
   )

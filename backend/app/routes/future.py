@@ -21,7 +21,6 @@ def _stub(feature: str, phase: str):
 
 
 ROUTE_PLAN = {
-    "/audio/classify": ("environmental sound classification", "Phase 2"),
     "/speech/transcribe": ("speech transcription", "Phase 3"),
     "/conversations/summarise": ("conversation summarisation", "Phase 3"),
     "/conversations/catch-up": ("catch-me-up summaries", "Phase 3"),
@@ -29,8 +28,7 @@ ROUTE_PLAN = {
     "/voice-messages/process": ("voice message processing", "Phase 5"),
     "/appointments/summarise": ("appointment summarisation", "Phase 5"),
     "/queue/match": ("queue number matching", "Phase 5"),
-    "/signs/recognise": ("sign recognition", "Phase 4"),
-    "/video/token": ("video call tokens", "Phase 4"),
+    "/signs/recognise": ("ASL sign recognition", "Phase 4"),
 }
 
 for route, (feature, phase) in ROUTE_PLAN.items():

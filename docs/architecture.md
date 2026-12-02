@@ -1,8 +1,10 @@
 # InTheLoop — Architecture
 
-Status: **Phase 1 complete.** This document records the architecture, the
-technical feasibility investigation for the three flagship modules, and the
-known risks feeding into later phases.
+Status: **Phase 2 complete.** This document records the architecture, the
+technical feasibility findings for the flagship modules, and the known
+risks feeding into later phases. Phase 2 added real YAMNet sound
+classification (HearHome) and revised SignBridge from BIM video calling
+to ASL-to-text dictation.
 
 ## 1. System overview
 
@@ -57,9 +59,8 @@ dashboard, Tools and Activity all read from it — no duplicated module data.
 | `activityService.ts` | **functional** | local, genuine-completed-actions-only records |
 | `storageService.ts` | **functional** | namespaced localStorage with failure guards |
 | `speechRecognitionService.ts` | stub | typed interface + browser support detection |
-| `soundRecognitionService.ts` | stub | YAMNet arrives Phase 2 |
-| `signRecognitionService.ts` | stub | MediaPipe + TF arrives Phase 4 |
-| `videoCallService.ts` | stub | LiveKit arrives Phase 4 |
+| `soundRecognitionService.ts` | **functional** | chunked capture, smoothing, cooldowns, events |
+| `signRecognitionService.ts` | provider abstraction | ASL provider interface, Phase 4 integration |
 | `aiService.ts` | probe only | reads backend `/api/capabilities` |
 
 ### Internationalisation
@@ -110,11 +111,10 @@ AudioSet classes.
   matching the planned categories.
 - ✅ **Preprocessing:** decode to 16 kHz mono PCM; we will reuse the browser's
   `AudioContext` (48 kHz) and resample server-side with numpy/scipy.
-- ⚠️ **Server vs browser:** decision — **server-side inference first.** The
-  backend already owns the ML budget (Render), avoids shipping 4 MB + TFJS to
-  every client, and works on Safari/iOS where TFJS WebAudio is fragile. We'll
-  ship 1-second WebM/opus chunks from `MediaRecorder` to `POST /api/audio/classify`.
-  Browser-side inference stays an option later for offline mode.
+- ✅ **Server vs browser (DECIDED, implemented):** **backend inference.**
+  The backend owns the ML budget, avoids shipping TFJS to every client,
+  and works on Safari/iOS. 1-second WebM/opus chunks from `MediaRecorder`
+  go to `POST /api/audio/classify` (7–180 ms measured inference).
 - ⚠️ **Latency:** batching at 1 s chunks gives ~1.5–2 s end-to-end detection
   latency — acceptable for a doorbell/knock assistant.
 - ⚠️ **Limitations:** browsers throttle `getUserMedia` when the tab is
@@ -150,45 +150,45 @@ AudioSet classes.
   info extraction and Q&A over the transcript, all via the existing
   `gemini_service`.
 
-### 5.3 SignBridge (BIM sign recognition + video calls)
+### 5.3 SignBridge (ASL dictation — REVISED Phase 2)
 
-- ⚠️ **Dataset availability (BLOCKER):** There is **no public, licensed,
-  pretrained BIM (Bahasa Isyarat Malaysia) recognition model**. Known
-  resources: the *MySign* / *BIM corpus* research efforts are small academic
-  datasets with restrictive or unclear licences and **no published weights**.
-  The large open datasets (WLASL, MS-ASL) are American Sign Language and
-  **must not be relabelled as BIM** (explicitly out of bounds per spec).
-- ✅ **Fallback approach (documented, per spec):** build a **small,
-  consent-based personalised sign vocabulary**: the user records 5–10 samples
-  of signs they personally use; we train/temper a lightweight classifier
-  (MediaPipe Holistic landmarks → sequence model) on-device/user-level. This
-  is honest: we label it "personalised vocabulary", not general BIM translation.
-- ✅ **MediaPipe compatibility:** MediaPipe Holistic/Tasks runs on web (WASM)
-  and Python; produces 543 landmarks/frame at 30 fps on CPU — verified by
-  ecosystem docs; a Phase 4 spike will confirm on target hardware.
-- ✅ **Static vs dynamic:** isolated, single-sign recognition (image-like
-  classification over ~1–2 s windows) is feasible with the fallback approach;
-  continuous sentence-level recognition is out of scope and will be clearly
-  labelled as unsupported.
-- ⚠️ **Video calling infrastructure:** LiveKit (open-source SFU, managed cloud
-  or self-host) is the leading candidate; token issuing fits the existing
-  `/api/video/token` stub. WebRTC peer-to-peer is an alternative for 1:1.
-  Caption synchronisation will ride LiveKit's data channels.
-- ⚠️ **Real-time inference:** MediaPipe landmarks (browser) + a small
-  TensorFlow.js sequence model can hit 15–30 fps on modern laptops/phones —
-  sufficient for isolated-sign latency (~1 s recognition window).
+Scope changed: the primary user signs **American Sign Language**, so
+SignBridge is now an ASL dictation and message composition assistant
+(video calling and BIM removed). Full research:
+`docs/asl_provider_research.md`.
+
+- ✅ **Sensifai SignTalk selected as primary Phase 4 provider** — verified
+  public API (POST v1/run, 1–12 webcam frames per call), self-service
+  keys, €0.05/call, 60 req/min, response includes translation + ASL
+  gloss + timeline + confidence, privacy policy = volatile-only
+  processing (no storage, no training). Blocker: latency unpublished.
+- ⚠️ **Sign-Speak (secondary):** public React SDK and marketing REST
+  endpoint exist, but real specs sit behind a signup wall, API pricing is
+  unpublished and the privacy policy grants perpetual retention + training
+  rights on submitted video. Only pursue after account verification.
+- ✅ **Offline fallbacks verified:** HuggingFace `kaggle-asl-signs-1st-place`
+  TFLite (MIT, 11 MB, 250 isolated signs) and Microsoft ASL Citizen
+  (MIT code, ~2,700 isolated signs, archived repo) — dictionary mode,
+  not conversational.
+- ✅ **Google DeepMind SL2T is a verified dead end** — no public API or
+  downloadable model (Pixel/Gboard feature only).
+- Architecture: `signRecognitionService` now exposes a provider
+  interface (initialise / startRecognition / onResult / stopRecognition)
+  with an honest "not connected" default until Phase 4 wires Sensifai
+  through a Flask proxy so keys stay server-side.
 
 ## 6. Risks and blockers carried forward
 
-| # | Risk | Phase | Mitigation |
-| --- | --- | --- | --- |
-| R1 | No pretrained BIM model | 4 | consent-based personalised vocabulary (above) |
-| R2 | Browser mic throttling in background tabs | 2 | PWA + Screen Wake Lock; document limitation |
-| R3 | YAMNet false positives on similar sounds | 2 | require repeated positives + user tuning |
-| R4 | Whisper CPU latency on free hosting tier | 3 | chunked streaming; upgrade tier if needed |
-| R5 | Web Speech API unavailable (Firefox/Safari) | 3 | Whisper server fallback path |
-| R6 | Render free-tier cold starts | 6 | health-check pinger or paid tier at launch |
-| R7 | 20 MB upload limits on serverless hosts | 5 | direct client→Supabase storage upload path |
+| # | Risk | Phase | Mitigation | Status |
+| --- | --- | --- | --- | --- |
+| R1 | ~~No pretrained BIM model~~ → ASL provider risk | 4 | Sensifai primary (verified API); offline TFLite fallback | mitigated by research |
+| R2 | Browser mic throttling in background tabs | 2 | reflect interrupted state (done); Wake Lock Phase 6 | partially mitigated |
+| R3 | YAMNet false positives on similar sounds | 2 | 2-chunk confirmation + cooldowns + tunable thresholds | implemented |
+| R4 | Whisper CPU latency on free hosting tier | 3 | chunked streaming; upgrade tier if needed | open |
+| R5 | Web Speech API unavailable (Firefox/Safari) | 3 | Whisper server fallback path | open |
+| R6 | Render free-tier cold starts (TF model now loaded per process) | 6 | health-check pinger; keep-on-instance tier | open |
+| R7 | 20 MB upload limits on serverless hosts | 5 | direct client→Supabase storage upload path | open |
+| R8 | Sensifai latency unverified | 4 | measure with live key before UX commitment | open |
 
 ## 7. Decisions log
 
@@ -198,3 +198,8 @@ AudioSet classes.
 - Activity and settings stay local (guest mode) until accounts exist —
   no anonymous writes to shared tables.
 - Central module config drives the UI — one place to add a module.
+- **Phase 2:** backend YAMNet inference over browser TFJS (one model load,
+  Safari-safe, centralised thresholds); 1 s MediaRecorder chunk cadence.
+- **Phase 2:** SignBridge revised to ASL dictation; video calling code
+  removed; ASL provider abstraction prepared with Sensifai as Phase 4
+  primary.

@@ -71,10 +71,10 @@ export const MODULES: ModuleConfig[] = [
   {
     id: 'sign-bridge',
     name: 'SignBridge',
-    description: 'Connect through sign language and accessible video calls.',
+    description: 'Sign naturally and turn your signing into written messages.',
     heroDescription:
-      'SignBridge supports accessible video calling with live captions and sign-to-text for supported Malaysian Sign Language signs.',
-    icon: Video,
+      'SignBridge is an ASL dictation assistant: sign naturally, review the recognised text, then copy, share or speak your message.',
+    icon: Hand,
     route: '/sign-bridge',
     category: 'flagship',
     tint: MINT,

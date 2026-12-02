@@ -27,10 +27,10 @@ class BaseConfig:
     SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
     SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
 
-    # LiveKit (Phase 4)
-    LIVEKIT_URL = os.environ.get("LIVEKIT_URL", "")
-    LIVEKIT_API_KEY = os.environ.get("LIVEKIT_API_KEY", "")
-    LIVEKIT_API_SECRET = os.environ.get("LIVEKIT_API_SECRET", "")
+    # ASL recognition providers (Phase 4)
+    ASL_PROVIDER = os.environ.get("ASL_PROVIDER", "")
+    SIGN_SPEAK_API_KEY = os.environ.get("SIGN_SPEAK_API_KEY", "")
+    SENSIFAI_API_KEY = os.environ.get("SENSIFAI_API_KEY", "")
 
     # Uploads
     MAX_CONTENT_LENGTH = 25 * 1024 * 1024  # 25 MB request cap

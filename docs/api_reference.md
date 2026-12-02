@@ -94,11 +94,53 @@ and per-feature implementation flags. Clients must treat `false` as
 
 ---
 
+## Implemented (Phase 2)
+
+### `POST /api/audio/classify`
+
+Real YAMNet environmental sound classification (HearHome).
+
+**Request:** `multipart/form-data` with:
+- `file` — audio chunk (WebM/opus from MediaRecorder, or WAV/MP3/M4A/OGG; ≤20 MB)
+- `min_score` (optional, form field) — confidence threshold override, 0–1, default 0.20
+
+**Response:**
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "model": "yamnet",
+    "available": true,
+    "inference_ms": 12.4,
+    "sample_rate": 16000,
+    "samples": 16000,
+    "detected": [
+      { "category": "phone", "score": 0.83, "hint": "A phone may be ringing." }
+    ],
+    "top_labels": [
+      { "label": "Telephone", "score": 0.99 }
+    ],
+    "min_score": 0.2
+  }
+}
+```
+
+`detected` categories: doorbell, knock, phone, alarm, microwave,
+appliance, water, speech, laughter, baby_crying, dog, cat,
+vehicle_horn, rain, music. Scores are model scores, not probabilities
+of correctness. `GET /api/capabilities` now includes a
+`sound_model` object (`available`, `classes`, `categories`).
+
+**Errors:** 400 (no file / bad type / decode failure —
+`AUDIO_DECODE_FAILED`), 413 (too large), 503 (`MODEL_UNAVAILABLE`).
+
+---
+
 ## Prepared stubs (return 501 until their phase)
 
 | Endpoint | Method | Feature | Phase |
 | --- | --- | --- | --- |
-| `/api/audio/classify` | POST | environmental sound classification (YAMNet) | 2 |
 | `/api/speech/transcribe` | POST | speech transcription (Whisper) | 3 |
 | `/api/conversations/summarise` | POST | conversation summaries (Gemini) | 3 |
 | `/api/conversations/catch-up` | POST | catch-me-up summaries | 3 |
@@ -106,7 +148,7 @@ and per-feature implementation flags. Clients must treat `false` as
 | `/api/voice-messages/process` | POST | voice message pipeline | 5 |
 | `/api/appointments/summarise` | POST | appointment summaries | 5 |
 | `/api/queue/match` | POST | queue number matching | 5 |
-| `/api/signs/recognise` | POST | BIM sign recognition | 4 |
+
 | `/api/video/token` | POST | video call tokens (LiveKit) | 4 |
 | `/api/activity` | GET | activity history (server-side) | later |
 | `/api/activity` | POST | record activity | later |
@@ -130,5 +172,5 @@ and per-feature implementation flags. Clients must treat `false` as
 ```bash
 cd backend
 source .venv/bin/activate
-python -m pytest tests/ -v
+python -m pytest tests/ -v      # 41 tests incl. real YAMNet inference
 ```

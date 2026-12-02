@@ -62,7 +62,6 @@ class TestFutureRoutes:
     """Every future endpoint must return an honest 501 — never fake data."""
 
     POST_ROUTES = [
-        "/api/audio/classify",
         "/api/speech/transcribe",
         "/api/conversations/summarise",
         "/api/conversations/catch-up",
@@ -71,7 +70,6 @@ class TestFutureRoutes:
         "/api/appointments/summarise",
         "/api/queue/match",
         "/api/signs/recognise",
-        "/api/video/token",
     ]
 
     @pytest.mark.parametrize("route", POST_ROUTES)

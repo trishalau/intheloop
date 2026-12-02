@@ -1,197 +1,345 @@
-import { useEffect, useState } from 'react'
-import { Bell, History, Pause, Play, Settings2, Square } from 'lucide-react'
+import { useState } from 'react'
+import {
+  Bell,
+  Clock,
+  Eye,
+  EyeOff,
+  History,
+  Maximize2,
+  Pause,
+  Play,
+  Settings2,
+  Square,
+  Trash2,
+} from 'lucide-react'
 import { useI18n } from '@/contexts/I18nContext'
 import { getModule } from '@/config/modules'
-import { useMicrophone } from '@/hooks/useMicrophone'
+import { useSoundRecognition } from '@/hooks/useSoundRecognition'
 import { useAudioLevel } from '@/hooks/useAudioLevel'
-import { useActivity } from '@/hooks/useActivity'
 import { AudioLevelVisualiser } from '@/components/accessibility/AudioLevelVisualiser'
+import { SoundDetectionCard, categoryVisual } from '@/components/shared/SoundDetectionCard'
 import { Card, CardHeader, CardContent } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
-import { PhaseNotice, EmptyState } from '@/components/ui/Feedback'
+import { Alert, EmptyState } from '@/components/ui/Feedback'
 import { StatusPill } from '@/components/shared/StatusPill'
-import { cn } from '@/utils/helpers'
+import { formatDuration, formatTimestamp, cn } from '@/utils/helpers'
+import type { PipelineStatus } from '@/services/soundRecognitionService'
 
-const SOUND_CATEGORY_KEYS = [
-  'doorbell',
-  'knock',
-  'phone',
-  'dog',
-  'timer',
-  'appliance',
-  'speech',
-  'music',
-] as const
+// Categories in display order with grouping.
+const CATEGORY_GROUPS: { key: string; categories: string[] }[] = [
+  { key: 'door', categories: ['doorbell', 'knock'] },
+  { key: 'devices', categories: ['phone', 'alarm', 'microwave'] },
+  { key: 'household', categories: ['appliance', 'water'] },
+  { key: 'people', categories: ['speech', 'laughter', 'baby_crying'] },
+  { key: 'animals', categories: ['dog', 'cat'] },
+  { key: 'outdoor', categories: ['vehicle_horn', 'rain'] },
+  { key: 'entertainment', categories: ['music'] },
+]
 
-const DEFAULT_ENABLED = ['doorbell', 'knock', 'phone', 'timer']
-
-function ModuleHeader({ moduleId }: { moduleId: 'hear-home' }) {
-  const { t } = useI18n()
-  const mod = getModule(moduleId)
-  return (
-    <div className="flex items-start gap-4">
-      <span aria-hidden="true" className={cn('grid place-items-center w-14 h-14 rounded-2xl shrink-0', mod.tint.bg)}>
-        <mod.icon size={28} className="text-purple-deep" aria-hidden="true" />
-      </span>
-      <div>
-        <h2 className="text-2xl font-extrabold text-ink">{t('modules.hear-home.name')}</h2>
-        <p className="mt-1 text-ink-soft leading-relaxed">{t('modules.hear-home.description')}</p>
-      </div>
-    </div>
-  )
+const STATUS_LABEL_KEYS: Record<PipelineStatus, { key: string; tone: 'on' | 'off' | 'error' }> = {
+  idle: { key: 'status.idle', tone: 'off' },
+  'requesting-mic': { key: 'status.requesting', tone: 'off' },
+  'model-loading': { key: 'status.modelLoading', tone: 'off' },
+  listening: { key: 'status.listening', tone: 'on' },
+  paused: { key: 'status.paused', tone: 'off' },
+  'mic-denied': { key: 'status.micDenied', tone: 'error' },
+  'mic-unsupported': { key: 'status.micUnsupported', tone: 'error' },
+  'model-unavailable': { key: 'status.modelUnavailable', tone: 'error' },
+  'network-error': { key: 'status.networkError', tone: 'error' },
+  interrupted: { key: 'status.interrupted', tone: 'error' },
 }
 
 export default function HearHome() {
-  const { t } = useI18n()
-  const { micState, start, stop, supported } = useMicrophone()
+  const { t, language } = useI18n()
+  const mod = getModule('hear-home')
+  const { status, history, latest, elapsed, prefs, updatePrefs, start, pause, resume, stop, deleteEvent, clearHistory } =
+    useSoundRecognition()
   const { level } = useAudioLevel()
-  const { record } = useActivity()
-  const [paused, setPaused] = useState(false)
-  const [enabledSounds, setEnabledSounds] = useState<string[]>(DEFAULT_ENABLED)
+  const [filter, setFilter] = useState<string>('all')
+  const [confirmClear, setConfirmClear] = useState(false)
 
-  // Keep listening/pause state in sync: pausing simply suspends level display
-  // while the stream stays live; stopping fully releases the mic.
-  const listening = micState === 'active' && !paused
+  const running = status === 'listening' || status === 'paused'
+  const statusInfo = STATUS_LABEL_KEYS[status]
+  const filtered = filter === 'all' ? history : history.filter((e) => e.category === filter)
+  const canStart = status !== 'listening' && status !== 'model-loading' && status !== 'requesting-mic'
 
-  // Record a genuine listening session when the user stops listening.
-  const [sessionStart, setSessionStart] = useState<number | null>(null)
-  useEffect(() => {
-    if (micState === 'active' && sessionStart === null) setSessionStart(Date.now())
-  }, [micState, sessionStart])
-
-  const handleStop = () => {
-    if (sessionStart !== null) {
-      const minutes = Math.max(1, Math.round((Date.now() - sessionStart) / 60000))
-      record({
-        moduleId: 'hear-home',
-        activityType: 'listening-session',
-        title: 'Listening session ended',
-        description: `Microphone was listening for about ${minutes} min.`,
-        metadata: { minutes },
-      })
-    }
-    setSessionStart(null)
-    setPaused(false)
-    stop()
+  const labels = {
+    detected: t('modules.hear-home.detectedWord'),
+    justNow: t('modules.hear-home.justNow'),
+    modelScore: t('modules.hear-home.modelScore'),
   }
-
-  const statusKey =
-    micState === 'active' ? (paused ? 'status.paused' : 'status.listening') : `status.${micState}`
 
   return (
     <div className="flex flex-col gap-6">
-      <ModuleHeader moduleId="hear-home" />
+      {/* Header */}
+      <div className="flex items-start gap-4">
+        <span aria-hidden="true" className={cn('grid place-items-center w-14 h-14 rounded-2xl shrink-0', mod.tint.bg)}>
+          <mod.icon size={28} className="text-purple-deep" aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="text-2xl font-extrabold text-ink">{t('modules.hear-home.name')}</h2>
+          <p className="mt-1 text-ink-soft leading-relaxed">{t('modules.hear-home.description')}</p>
+        </div>
+      </div>
 
-      <PhaseNotice phase={t('modules.hear-home.phase2Notice')}>
-        <p>{t('modules.hear-home.consent')}</p>
-      </PhaseNotice>
+      <Alert tone="info" className="text-sm">
+        {t('modules.hear-home.privacyNote')}
+      </Alert>
 
-      {/* Listening controls */}
+      {/* Monitoring controls */}
       <Card>
         <CardHeader
-          title={t('modules.hear-home.start')}
-          description={t('modules.hear-home.visualiserHint')}
+          title={t('modules.hear-home.monitoringTitle')}
           icon={<Bell size={22} aria-hidden="true" className="text-purple-deep" />}
-          actions={<StatusPill state={micState === 'active' ? 'on' : micState === 'denied' || micState === 'error' ? 'error' : 'off'} pulse={listening}>{t(`modules.hear-home.${statusKey}`)}</StatusPill>}
+          actions={
+            <div className="flex flex-col items-end gap-2">
+              <StatusPill state={statusInfo.tone} pulse={status === 'listening'}>
+                {t(`modules.hear-home.${statusInfo.key}`)}
+              </StatusPill>
+              {running && (
+                <span className="text-sm text-ink-soft flex items-center gap-1.5">
+                  <Clock size={14} aria-hidden="true" />
+                  {formatDuration(elapsed)}
+                </span>
+              )}
+            </div>
+          }
         />
         <CardContent>
           <div className="flex flex-wrap gap-3">
-            {micState !== 'active' ? (
-              <Button size="lg" onClick={() => void start()} disabled={!supported}>
+            {canStart && (
+              <Button size="lg" onClick={() => void start()}>
                 <Play size={20} aria-hidden="true" />
                 {t('modules.hear-home.start')}
               </Button>
-            ) : (
-              <>
-                <Button
-                  size="lg"
-                  variant="secondary"
-                  onClick={() => setPaused((p) => !p)}
-                  aria-pressed={paused}
-                >
-                  {paused ? <Play size={20} aria-hidden="true" /> : <Pause size={20} aria-hidden="true" />}
-                  {paused ? t('common.resume') : t('modules.hear-home.pause')}
-                </Button>
-                <Button size="lg" variant="danger" onClick={handleStop}>
-                  <Square size={20} aria-hidden="true" />
-                  {t('modules.hear-home.stop')}
-                </Button>
-              </>
+            )}
+            {status === 'listening' && (
+              <Button size="lg" variant="secondary" onClick={pause}>
+                <Pause size={20} aria-hidden="true" />
+                {t('modules.hear-home.pause')}
+              </Button>
+            )}
+            {status === 'paused' && (
+              <Button size="lg" onClick={resume}>
+                <Play size={20} aria-hidden="true" />
+                {t('modules.hear-home.resume')}
+              </Button>
+            )}
+            {running && (
+              <Button size="lg" variant="danger" onClick={stop}>
+                <Square size={20} aria-hidden="true" />
+                {t('modules.hear-home.stop')}
+              </Button>
             )}
           </div>
 
+          {/* Live visualisation — real mic levels */}
           <div className="mt-6">
-            <AudioLevelVisualiser level={level} active={listening} />
+            <AudioLevelVisualiser level={level} active={status === 'listening'} />
           </div>
 
-          <p className="mt-3 text-sm text-ink-soft">
-            {t('modules.hear-home.micStatus')}:{' '}
-            <strong>
-              {micState === 'unsupported'
-                ? t('errors.micUnsupported')
-                : micState === 'denied'
-                  ? t('errors.micDenied')
-                  : t(`modules.hear-home.${statusKey}`)}
-            </strong>
-          </p>
+          {status === 'mic-denied' && <p className="mt-3 text-sm text-ink-soft">{t('errors.micDenied')}</p>}
+          {status === 'mic-unsupported' && <p className="mt-3 text-sm text-ink-soft">{t('errors.micUnsupported')}</p>}
+          {status === 'model-unavailable' && (
+            <p className="mt-3 text-sm text-ink-soft">{t('modules.hear-home.modelUnavailable')}</p>
+          )}
+          {status === 'network-error' && <p className="mt-3 text-sm text-ink-soft">{t('errors.backendUnavailable')}</p>}
+          {status === 'interrupted' && <p className="mt-3 text-sm text-ink-soft">{t('modules.hear-home.interrupted')}</p>}
         </CardContent>
       </Card>
 
-      {/* Latest detected sound */}
+      {/* Latest detection */}
       <Card>
         <CardHeader title={t('modules.hear-home.latest')} />
         <CardContent>
-          <EmptyState title={t('modules.hear-home.latestEmpty')}>
-            {t('modules.hear-home.categoriesHint')}
-          </EmptyState>
+          {latest ? (
+            <SoundDetectionCard event={latest} showScore={prefs.showScores} label={labels} />
+          ) : (
+            <EmptyState icon={<Bell size={28} aria-hidden="true" />} title={t('modules.hear-home.latestEmpty')}>
+              {t('modules.hear-home.latestEmptyHint')}
+            </EmptyState>
+          )}
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* History */}
-        <Card>
-          <CardHeader title={t('modules.hear-home.history')} icon={<History size={20} aria-hidden="true" className="text-purple-deep" />} />
-          <CardContent>
-            <EmptyState title={t('modules.hear-home.historyEmpty')} />
-          </CardContent>
-        </Card>
+      {/* History */}
+      <Card>
+        <CardHeader
+          title={t('modules.hear-home.history')}
+          icon={<History size={20} aria-hidden="true" className="text-purple-deep" />}
+          actions={
+            history.length > 0 && (
+              <Button variant="secondary" size="sm" onClick={() => setConfirmClear(true)}>
+                <Trash2 size={16} aria-hidden="true" />
+                {t('modules.hear-home.clearHistory')}
+              </Button>
+            )
+          }
+        />
+        <CardContent>
+          {history.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label={t('modules.hear-home.filter')}>
+              <button
+                type="button"
+                aria-pressed={filter === 'all'}
+                onClick={() => setFilter('all')}
+                className={cn(
+                  'rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors',
+                  filter === 'all' ? 'bg-purple-deep text-white' : 'bg-surface text-ink-soft hover:text-ink',
+                )}
+              >
+                {t('modules.hear-home.filterAll')}
+              </button>
+              {[...new Set(history.map((e) => e.category))].map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  aria-pressed={filter === cat}
+                  onClick={() => setFilter(cat)}
+                  className={cn(
+                    'rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors',
+                    filter === cat ? 'bg-purple-deep text-white' : 'bg-surface text-ink-soft hover:text-ink',
+                  )}
+                >
+                  {categoryVisual(cat).label}
+                </button>
+              ))}
+            </div>
+          )}
 
-        {/* Categories + preferences */}
-        <Card>
-          <CardHeader
-            title={t('modules.hear-home.categories')}
-            description={t('modules.hear-home.preferencesHint')}
-            icon={<Settings2 size={20} aria-hidden="true" className="text-purple-deep" />}
-          />
-          <CardContent>
-            <fieldset>
-              <legend className="sr-only">{t('modules.hear-home.preferences')}</legend>
+          {filtered.length === 0 ? (
+            <EmptyState title={t('modules.hear-home.historyEmpty')}>{t('modules.hear-home.historyEmptyHint')}</EmptyState>
+          ) : (
+            <ol className="flex flex-col divide-y divide-ink/5">
+              {filtered.map((event) => {
+                const visual = categoryVisual(event.category)
+                const Icon = visual.icon
+                return (
+                  <li key={event.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                    <span aria-hidden="true" className={cn('grid place-items-center w-10 h-10 rounded-xl shrink-0', visual.tint)}>
+                      <Icon size={20} className="text-purple-deep" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-ink">
+                        {visual.label}
+                        {prefs.showScores && <span className="ml-2 text-sm text-ink-soft font-normal">{Math.round(event.score * 100)}</span>}
+                      </p>
+                      <p className="text-sm text-ink-soft">
+                        <time dateTime={event.timestamp}>{formatTimestamp(event.timestamp, language)}</time>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => deleteEvent(event.id)}
+                      aria-label={`${t('common.delete')}: ${visual.label}`}
+                      className="grid place-items-center w-11 h-11 rounded-xl text-ink-soft hover:bg-pink-soft/60 hover:text-ink transition-colors shrink-0"
+                    >
+                      <Trash2 size={18} aria-hidden="true" />
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Preferences */}
+      <Card>
+        <CardHeader
+          title={t('modules.hear-home.preferences')}
+          description={t('modules.hear-home.preferencesHint')}
+          icon={<Settings2 size={20} aria-hidden="true" className="text-purple-deep" />}
+          actions={
+            <Button variant="secondary" size="sm" onClick={() => updatePrefs({ showScores: !prefs.showScores })}>
+              {prefs.showScores ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />}
+              {prefs.showScores ? t('modules.hear-home.hideScores') : t('modules.hear-home.showScores')}
+            </Button>
+          }
+        />
+        <CardContent>
+          {CATEGORY_GROUPS.map((group) => (
+            <fieldset key={group.key} className="mb-4 last:mb-0">
+              <legend className="text-sm font-bold text-ink mb-2">{t(`modules.hear-home.groups.${group.key}`)}</legend>
               <ul className="grid gap-2.5 sm:grid-cols-2">
-                {SOUND_CATEGORY_KEYS.map((key) => {
-                  const checked = enabledSounds.includes(key)
+                {group.categories.map((cat) => {
+                  const visual = categoryVisual(cat)
+                  const Icon = visual.icon
+                  const disabled = prefs.disabledCategories.includes(cat)
+                  const fullscreen = prefs.fullscreenCategories.includes(cat)
                   return (
-                    <li key={key}>
-                      <label className="flex items-center gap-3 rounded-xl border border-ink/10 bg-surface/50 px-4 py-3 tap-target cursor-pointer">
+                    <li key={cat} className="flex items-center gap-3 rounded-xl border border-ink/10 bg-surface/50 px-4 py-3">
+                      <label className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
                         <input
                           type="checkbox"
-                          checked={checked}
+                          checked={!disabled}
                           onChange={() =>
-                            setEnabledSounds((prev) =>
-                              checked ? prev.filter((k) => k !== key) : [...prev, key],
-                            )
+                            updatePrefs({
+                              disabledCategories: disabled
+                                ? prefs.disabledCategories.filter((c) => c !== cat)
+                                : [...prefs.disabledCategories, cat],
+                            })
                           }
                           className="h-5 w-5 accent-[#7250A8]"
+                          aria-label={`${visual.label}: ${disabled ? t('common.disabled') : t('common.enabled')}`}
                         />
-                        <span className="font-medium text-ink">{t(`modules.hear-home.categoriesList.${key}`)}</span>
+                        <Icon size={18} aria-hidden="true" className="text-purple-deep shrink-0" />
+                        <span className="font-medium text-ink truncate">{visual.label}</span>
                       </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updatePrefs({
+                            fullscreenCategories: fullscreen
+                              ? prefs.fullscreenCategories.filter((c) => c !== cat)
+                              : [...prefs.fullscreenCategories, cat],
+                          })
+                        }
+                        aria-pressed={fullscreen}
+                        aria-label={`${visual.label}: ${t('modules.hear-home.fullscreenAlert')}`}
+                        title={t('modules.hear-home.fullscreenAlert')}
+                        className={cn(
+                          'grid place-items-center w-9 h-9 rounded-lg transition-colors',
+                          fullscreen ? 'bg-purple-deep text-white' : 'bg-white border border-ink/10 text-ink-soft hover:text-ink',
+                        )}
+                      >
+                        <Maximize2 size={16} aria-hidden="true" />
+                      </button>
                     </li>
                   )
                 })}
               </ul>
             </fieldset>
-          </CardContent>
-        </Card>
-      </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      {/* Clear-history confirmation */}
+      {confirmClear && (
+        <div role="dialog" aria-modal="true" aria-labelledby="hh-clear-title" className="fixed inset-0 z-50 grid place-items-center p-4">
+          <button type="button" aria-label={t('common.close')} className="absolute inset-0 bg-ink/30 backdrop-blur-sm" onClick={() => setConfirmClear(false)} />
+          <div className="relative card-surface bg-white p-6 max-w-md w-full">
+            <h3 id="hh-clear-title" className="text-lg font-bold text-ink">
+              {t('modules.hear-home.clearConfirmTitle')}
+            </h3>
+            <p className="mt-2 text-ink-soft">{t('modules.hear-home.clearConfirmBody')}</p>
+            <div className="mt-5 flex justify-end gap-3">
+              <Button variant="secondary" onClick={() => setConfirmClear(false)}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  clearHistory()
+                  setConfirmClear(false)
+                }}
+              >
+                {t('modules.hear-home.clearHistory')}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

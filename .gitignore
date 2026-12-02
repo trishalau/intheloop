@@ -32,10 +32,12 @@ uploads/
 tmp/
 *.log
 
-# Model weights (large binaries — download per phase instructions)
+# Model weights (large binaries — download per phase instructions;
+# the class map CSV stays tracked)
 backend/ml_models/**/*.h5
 backend/ml_models/**/*.tflite
-backend/ml_modules/**/*.pb
+backend/ml_models/**/variables*
+backend/ml_models/**/tfhub_cache/
 backend/ml_models/**/*.onnx
 backend/ml_models/**/checkpoint*
 

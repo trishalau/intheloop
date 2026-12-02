@@ -98,9 +98,10 @@ export const api = {
     return request<T>(path, { method: 'POST', body, signal })
   },
 
-  uploadFile<T>(path: string, file: File, signal?: AbortSignal): Promise<T> {
+  uploadFile<T>(path: string, file: File | Blob, signal?: AbortSignal): Promise<T> {
     const form = new FormData()
-    form.append('file', file)
+    const filename = file instanceof File ? file.name : `chunk.webm`
+    form.append('file', file, filename)
     return request<T>(path, { method: 'POST', body: form, isFile: true, signal })
   },
 }

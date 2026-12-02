@@ -5,9 +5,9 @@
 | Phase | Focus | Status |
 | --- | --- | --- |
 | 1 | Project foundation & application architecture | ✅ complete |
-| 2 | HearHome environmental sound recognition | next |
+| 2 | HearHome sound recognition + SignBridge ASL revision | ✅ complete |
 | 3 | TalkTogether + SpeakForMe | planned |
-| 4 | SignBridge sign recognition & accessible video calling | planned |
+| 4 | SignBridge ASL dictation via external provider | planned |
 | 5 | VoiceBridge, ClearVisit & QueueSense | planned |
 | 6 | Platform integration, accessibility refinement, deployment | planned |
 | 7 | Real-user validation, bug fixing, hackathon submission | planned |
@@ -21,24 +21,27 @@ Gemini service foundation, DB migrations, 49 passing tests, docs.
 
 Deferred by design: all AI features, accounts, remote DB wiring.
 
-## Phase 2 — HearHome
+## Phase 2 — HearHome + SignBridge revision (complete)
 
-**Goal:** real environmental sound detection with visual notifications.
-
-1. Add YAMNet (TFLite) to the backend: `tensorflow-hub`/`tfio` decode +
-   16 kHz resample + inference in `app/services/sound_service.py`.
-2. `POST /api/audio/classify` accepting 1-second WebM/opus chunks from
-   `MediaRecorder`; returns top-k AudioSet labels + confidence.
-3. Frontend `soundRecognitionService`: chunked recorder over the shared
-   `audioService` stream; 2-of-3 consecutive positive rule; debounce.
-4. Map AudioSet labels to the eight user-facing categories; preference
-   filtering; notification via `notificationService` (visual + vibration).
-5. Sound event history (local in guest mode), activity records.
-6. Tests: synthetic WAV fixtures through the classifier; permission-denied
-   and unsupported-browser paths.
-
-**Risks:** YAMNet false positives (mitigate with repetition rule), browser
-background throttling (document; wake lock in Phase 6).
+**Delivered:**
+- Backend YAMNet service (TensorFlow Hub, model cached in
+  `ml_models/sound/`, loaded once per process) with label→category
+  mapping for 15 categories, honest 503s and decode validation.
+- `POST /api/audio/classify` with WAV + WebM/opus decoding.
+- Frontend pipeline: 1 s MediaRecorder chunks → classification →
+  confidence filter (0.20) → 2-chunk confirmation (0.35 moving average)
+  → per-category cooldowns → notifications + history + activity records.
+- HearHome UI: full monitoring controls with honest status states
+  (ready/listening/paused/model loading/mic denied/model unavailable/
+  network interrupted), live audio visualiser, latest-detection card,
+  filterable history with delete/clear, category preference panel with
+  full-screen-alert selection.
+- SignBridge revised to ASL dictation: camera + framing guide, message
+  composition (edit/remove-last/copy/speak/share), ASL provider
+  abstraction, video calling and BIM references removed.
+- ASL research: Sensifai SignTalk selected as Phase 4 primary
+  (docs/asl_provider_research.md).
+- 19 real-inference backend tests + 26 frontend tests, all green.
 
 ## Phase 3 — TalkTogether + SpeakForMe
 
@@ -55,15 +58,15 @@ background throttling (document; wake lock in Phase 6).
 
 ## Phase 4 — SignBridge
 
-1. BIM dataset decision point: source a licensed corpus, or proceed with the
-   consent-based personalised vocabulary fallback (documented in
-   architecture.md §5.3). Do NOT use ASL data relabelled as BIM.
-2. MediaPipe Holistic landmarks (browser, WASM) → sequence model
-   (TensorFlow.js) for isolated signs.
-3. `POST /api/signs/recognise` for server-side inference variant.
-4. LiveKit tokens via `POST /api/video/token`; 1:1 calls with shared caption
-   channels; text chat already functional from Phase 1.
-5. Manual correction UI + personalised vocabulary training flow.
+1. Register a Sensifai account, obtain an API key, measure real latency.
+2. Implement `SensifaiProvider` behind `POST /api/signs/recognise`
+   (Flask proxy; key stays server-side; consent flag required).
+3. Frontend: webcam frame capture on a clip loop; wire interim/final
+   results into the message composition UI built in Phase 2.
+4. Evaluate Sign-Speak as a streaming alternative only if its account/
+   licensing blockers are resolved (see asl_provider_research.md).
+5. Offline dictionary fallback (HuggingFace kaggle-asl-signs TFLite) if
+   the API path fails.
 
 ## Phase 5 — VoiceBridge + ClearVisit + QueueSense
 

@@ -50,9 +50,13 @@ def capabilities():
     from app.services.gemini_service import get_gemini_service
 
     gemini = get_gemini_service()
+    from app.services.sound_service import get_sound_service
+
+    sound_status = get_sound_service().status()
     features = {
-        # Phase 1: infrastructure only. Everything below is honestly false.
-        "audio_classify": False,  # Phase 2 (YAMNet)
+        # Phase 2: HearHome sound classification is implemented.
+        "audio_classify": sound_status["available"],
+        # Everything below is honestly false until its phase lands.
         "speech_transcribe": False,  # Phase 3 (Whisper)
         "conversation_summarise": False,  # Phase 3
         "conversation_catch_up": False,  # Phase 3
@@ -60,7 +64,7 @@ def capabilities():
         "voice_message_process": False,  # Phase 5
         "appointment_summarise": False,  # Phase 5
         "queue_match": False,  # Phase 5
-        "sign_recognise": False,  # Phase 4
+        "sign_recognise": False,  # Phase 4 (ASL providers, see docs)
         "video_token": False,  # Phase 4
         "activity_store": False,  # requires accounts/DB (later phase)
         "settings_store": False,  # local storage in Phase 1
@@ -68,7 +72,8 @@ def capabilities():
     return ok(
         {
             "gemini": gemini.configured,
-            "database": False,  # no remote DB wired in Phase 1
+            "database": False,  # no remote DB wired yet
+            "sound_model": sound_status,
             "features": features,
         }
     )
