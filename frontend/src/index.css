@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+/* ── intheloop. design tokens ─────────────────────────────────── */
+
+@theme {
+  /* Brand palette */
+  --color-background: #ffffff;
+  --color-surface: #f8f7fc;
+  --color-lavender-soft: #e9dff8;
+  --color-purple-deep: #7250a8;
+  --color-yellow-soft: #fff0c2;
+  --color-mint-soft: #dceee5;
+  --color-blue-soft: #dfe9fa;
+  --color-pink-soft: #f6e4ec;
+  --color-ink: #30283d;
+  --color-ink-soft: #625b6c;
+
+  /* Semantic */
+  --color-accent: #7250a8;
+  --color-accent-contrast: #ffffff;
+
+  /* Typography */
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  /* Radii */
+  --radius-card: 1.25rem;
+}
+
+/* ── Text size accessibility scale ───────────────────────────────
+   Applied to <html> via data-text-size on the root wrapper.
+   Standard uses the default rem base; Large/Extra Large scale it up. */
+
+:root {
+  --scale: 1;
+}
+html[data-text-size="large"] {
+  --scale: 1.15;
+}
+html[data-text-size="xlarge"] {
+  --scale: 1.3;
+}
+html {
+  font-size: calc(1rem * var(--scale));
+}
+
+/* ── High contrast mode ────────────────────────────────────────── */
+
+html[data-contrast="high"] {
+  --color-background: #ffffff;
+  --color-surface: #ffffff;
+  --color-lavender-soft: #e6d5f7;
+  --color-yellow-soft: #ffe98a;
+  --color-mint-soft: #c4e5d6;
+  --color-blue-soft: #c4d9f5;
+  --color-pink-soft: #f0cbdc;
+  --color-ink: #000000;
+  --color-ink-soft: #1f1b26;
+  --color-accent: #5b3d8c;
+  --color-purple-deep: #5b3d8c;
+}
+
+/* ── Reduced motion ────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ── Base ──────────────────────────────────────────────────────── */
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-background);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Visible focus indicator everywhere (WCAG 2.4.7) */
+:focus-visible {
+  outline: 3px solid var(--color-purple-deep);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+/* Subtle brand scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-lavender-soft) transparent;
+}
+
+/* ── Reusable utility classes ──────────────────────────────────── */
+
+@utility card-surface {
+  background-color: var(--color-background);
+  border: 1px solid color-mix(in srgb, var(--color-ink) 8%, transparent);
+  border-radius: var(--radius-card);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--color-ink) 4%, transparent),
+    0 8px 24px -12px color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+
+@utility tap-target {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+/* Live audio visualiser bars */
+@keyframes pulse-bar {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}

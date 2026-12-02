@@ -1,0 +1,53 @@
+"""Application factory for the InTheLoop Flask backend."""
+
+import logging
+
+from flask import Flask
+from flask_cors import CORS
+
+from app.config import get_config
+from app.utils.responses import register_error_handlers
+
+
+def create_app(app_env: str | None = None) -> Flask:
+    """Create and configure the Flask application."""
+    config_class = get_config(app_env)
+    app = Flask(__name__)
+    app.config.from_object(config_class)
+    app.config.from_object(config_class.build())
+
+    _configure_logging(app)
+    _configure_cors(app)
+
+    from app.routes.health import health_bp
+    from app.routes.future import future_bp
+
+    app.register_blueprint(health_bp)
+    app.register_blueprint(future_bp)
+
+    register_error_handlers(app)
+
+    return app
+
+
+def _configure_logging(app: Flask) -> None:
+    level = logging.DEBUG if app.config["DEBUG"] else logging.INFO
+    logging.basicConfig(
+        level=level,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    if app.config["APP_ENV"] == "production":
+        # Production: keep request logs lean (WARN for werkzeug) so private
+        # request bodies never appear in logs at info level.
+        logging.getLogger("werkzeug").setLevel(logging.WARNING)
+
+
+def _configure_cors(app: Flask) -> None:
+    origins = app.config["CORS_ORIGINS"]
+    CORS(
+        app,
+        origins=origins,
+        methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type"],
+        max_age=86400,
+    )

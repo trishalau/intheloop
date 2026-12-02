@@ -1,0 +1,106 @@
+/**
+ * Central API client — all backend communication goes through here.
+ * Backend URL comes from VITE_API_BASE_URL (never hardcoded in components).
+ */
+
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+const DEFAULT_TIMEOUT_MS = 15_000
+
+export class ApiError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  body?: unknown
+  timeoutMs?: number
+  signal?: AbortSignal
+  isFile?: boolean
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, timeoutMs = DEFAULT_TIMEOUT_MS, signal, isFile = false } = options
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(new Error('timeout')), timeoutMs)
+  const onExternalAbort = () => controller.abort(signal?.reason)
+  signal?.addEventListener('abort', onExternalAbort, { once: true })
+
+  try {
+    const headers: Record<string, string> = {}
+    if (body !== undefined && !isFile) headers['Content-Type'] = 'application/json'
+
+    const res = await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers,
+      credentials: 'omit',
+      signal: controller.signal,
+      body: body === undefined ? undefined : isFile ? (body as BodyInit) : JSON.stringify(body),
+    })
+
+    if (!res.ok) {
+      let message = `Request failed (${res.status})`
+      try {
+        const data = await res.json()
+        if (data?.error?.message) message = data.error.message
+        else if (typeof data?.error === 'string') message = data.error
+      } catch {
+        /* non-JSON error body */
+      }
+      throw new ApiError(message, res.status)
+    }
+
+    return (await res.json()) as T
+  } finally {
+    clearTimeout(timeout)
+    signal?.removeEventListener('abort', onExternalAbort)
+  }
+}
+
+/** Backend wraps payloads in { status, data } (or { status, error }). */
+interface Envelope<T> {
+  status: string
+  data?: T
+}
+
+export interface HealthResponse {
+  status: string
+  environment: string
+  version: string
+  time: string
+}
+
+export interface CapabilitiesResponse {
+  gemini: boolean
+  database: boolean
+  features: Record<string, boolean>
+}
+
+export const api = {
+  baseUrl: BASE_URL,
+
+  async health(signal?: AbortSignal): Promise<HealthResponse> {
+    const body = await request<Envelope<HealthResponse>>('/api/health', { signal, timeoutMs: 5000 })
+    return body.data ?? { status: 'unknown', environment: 'unknown', version: '', time: '' }
+  },
+
+  async capabilities(signal?: AbortSignal): Promise<CapabilitiesResponse> {
+    const body = await request<Envelope<CapabilitiesResponse>>('/api/capabilities', { signal, timeoutMs: 5000 })
+    return body.data ?? { gemini: false, database: false, features: {} }
+  },
+
+  post<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+    return request<T>(path, { method: 'POST', body, signal })
+  },
+
+  uploadFile<T>(path: string, file: File, signal?: AbortSignal): Promise<T> {
+    const form = new FormData()
+    form.append('file', file)
+    return request<T>(path, { method: 'POST', body: form, isFile: true, signal })
+  },
+}

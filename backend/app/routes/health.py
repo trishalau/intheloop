@@ -1,0 +1,74 @@
+"""Infrastructure routes: health, config, capabilities."""
+
+import datetime
+import logging
+
+from flask import Blueprint, current_app
+
+from app.utils.responses import ok
+
+health_bp = Blueprint("health", __name__, url_prefix="/api")
+logger = logging.getLogger(__name__)
+
+API_VERSION = "0.1.0"
+
+
+@health_bp.get("/health")
+def health():
+    return ok(
+        {
+            "status": "ok",
+            "environment": current_app.config["APP_ENV"],
+            "version": API_VERSION,
+            "time": datetime.datetime.now(datetime.UTC).isoformat(),
+        }
+    )
+
+
+@health_bp.get("/config")
+def config():
+    """Non-secret runtime configuration (never exposes keys)."""
+    return ok(
+        {
+            "appName": "intheloop.",
+            "apiVersion": API_VERSION,
+            "environment": current_app.config["APP_ENV"],
+            "geminiModel": current_app.config["GEMINI_MODEL"],
+            "corsOrigins": current_app.config["CORS_ORIGINS"],
+        }
+    )
+
+
+@health_bp.get("/capabilities")
+def capabilities():
+    """
+    Report ACTUAL availability of backend services: Gemini key presence,
+    database connectivity, and which module features are implemented.
+    Unimplemented features are reported false — clients must never be
+    told something works when it does not.
+    """
+    from app.services.gemini_service import get_gemini_service
+
+    gemini = get_gemini_service()
+    features = {
+        # Phase 1: infrastructure only. Everything below is honestly false.
+        "audio_classify": False,  # Phase 2 (YAMNet)
+        "speech_transcribe": False,  # Phase 3 (Whisper)
+        "conversation_summarise": False,  # Phase 3
+        "conversation_catch_up": False,  # Phase 3
+        "conversation_ask": False,  # Phase 3
+        "voice_message_process": False,  # Phase 5
+        "appointment_summarise": False,  # Phase 5
+        "queue_match": False,  # Phase 5
+        "sign_recognise": False,  # Phase 4
+        "video_token": False,  # Phase 4
+        "activity_store": False,  # requires accounts/DB (later phase)
+        "settings_store": False,  # local storage in Phase 1
+    }
+    return ok(
+        {
+            "gemini": gemini.configured,
+            "database": False,  # no remote DB wired in Phase 1
+            "features": features,
+        }
+    )
