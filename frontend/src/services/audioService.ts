@@ -64,8 +64,15 @@ const audioService = {
     }
     this.setState('requesting')
     try {
+      // No echoCancellation / noiseSuppression / autoGainControl: those are
+      // speech-call optimisations that suppress exactly the environmental
+      // sounds (doorbells, alarms, knocks, water) HearHome must detect.
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
       })
       this.stream = stream
       this.setupAnalyser(stream)
