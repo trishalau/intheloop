@@ -58,6 +58,8 @@ export interface AppNotification {
   body?: string
   moduleId?: ModuleId
   tone: 'info' | 'success' | 'alert'
+  /** Request full-screen presentation (per-category priority, e.g. HearHome). */
+  fullscreen?: boolean
   timestamp: string
 }
 

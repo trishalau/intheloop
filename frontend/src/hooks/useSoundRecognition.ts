@@ -57,6 +57,7 @@ export function useSoundRecognition() {
         body: event.hint,
         moduleId: 'hear-home',
         tone: fullscreen ? 'alert' : 'success',
+        fullscreen,
       })
       activityService.record({
         moduleId: 'hear-home',

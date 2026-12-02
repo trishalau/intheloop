@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import notificationService from '@/services/notificationService'
 import { useI18n } from '@/contexts/I18nContext'
 import { useSettings } from '@/contexts/SettingsContext'
+import { categoryVisual } from '@/components/shared/SoundDetectionCard'
 import type { AppNotification } from '@/types'
 import { cn } from '@/utils/helpers'
 
@@ -28,27 +29,27 @@ export function NotificationHost() {
     }
   }, [])
 
-  useEffect(() => {
-    if (!notification) return
-    if (settings.notificationStyle === 'banner') {
-      const timer = setTimeout(() => notificationService.dismiss(), 8000)
-      return () => clearTimeout(timer)
-    }
-  }, [notification, settings.notificationStyle])
+  const fullscreen =
+    notification !== null && (notification.fullscreen === true || settings.notificationStyle === 'fullscreen')
 
   useEffect(() => {
-    if (notification && settings.notificationStyle === 'fullscreen') {
+    if (!notification) return
+    // Full-screen alerts (per-notification flag or global setting) require
+    // explicit dismissal; banners auto-dismiss after 8 s.
+    if (fullscreen) {
       const onKey = (e: KeyboardEvent) => {
         if (e.key === 'Escape') notificationService.dismiss()
       }
       window.addEventListener('keydown', onKey)
       return () => window.removeEventListener('keydown', onKey)
     }
-  }, [notification, settings.notificationStyle])
+    const timer = setTimeout(() => notificationService.dismiss(), 8000)
+    return () => clearTimeout(timer)
+  }, [notification, fullscreen])
 
   if (!notification) return null
 
-  const fullscreen = settings.notificationStyle === 'fullscreen'
+  const SoundIcon = notification.moduleId === 'hear-home' ? categoryVisual(notification.title).icon : null
 
   return (
     <div
@@ -68,18 +69,29 @@ export function NotificationHost() {
           TONE_STYLES[notification.tone],
         )}
       >
-        {fullscreen && <span aria-hidden="true" className="h-4 w-4 rounded-full bg-purple-deep" />}
+        {fullscreen && SoundIcon && (
+          <span aria-hidden="true" className="grid place-items-center w-20 h-20 rounded-3xl bg-lavender-soft">
+            <SoundIcon size={40} className="text-purple-deep" />
+          </span>
+        )}
         <div className={cn('min-w-0', fullscreen && 'w-full')}>
-          <p className="text-lg font-bold text-ink">{notification.title}</p>
-          {notification.body && <p className="mt-1 text-ink-soft">{notification.body}</p>}
+          <p className={cn('font-bold text-ink', fullscreen ? 'text-3xl capitalize' : 'text-lg')}>
+            {notification.title}
+          </p>
+          {notification.body && (
+            <p className={cn('mt-1', fullscreen ? 'text-xl text-ink' : 'text-ink-soft')}>{notification.body}</p>
+          )}
         </div>
         <button
           type="button"
           onClick={() => notificationService.dismiss()}
           aria-label={t('notifications.dismiss')}
-          className="grid place-items-center w-11 h-11 rounded-xl hover:bg-surface transition-colors ml-auto shrink-0"
+          className={cn(
+            'grid place-items-center w-11 h-11 rounded-xl hover:bg-surface transition-colors shrink-0',
+            fullscreen ? 'mt-2 mx-auto' : 'ml-auto',
+          )}
         >
-          <X size={20} aria-hidden="true" />
+          <X size={fullscreen ? 24 : 20} aria-hidden="true" />
         </button>
       </div>
     </div>

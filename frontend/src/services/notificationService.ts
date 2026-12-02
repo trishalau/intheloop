@@ -16,12 +16,14 @@ const notificationService = {
   historyListeners: new Set<() => void>(),
   vibrationEnabled: true,
 
-  /** Show a notification (banner or full-screen depending on preference). */
+  /** Show a notification (banner or full-screen per preference/request). */
   notify(input: {
     title: string
     body?: string
     moduleId?: AppNotification['moduleId']
     tone?: AppNotification['tone']
+    /** Force full-screen presentation for this notification (e.g. HearHome priority categories). */
+    fullscreen?: boolean
     vibrate?: boolean
   }): AppNotification {
     const notification: AppNotification = {
@@ -30,11 +32,13 @@ const notificationService = {
       body: input.body,
       moduleId: input.moduleId,
       tone: input.tone ?? 'info',
+      fullscreen: input.fullscreen === true,
       timestamp: new Date().toISOString(),
     }
     this.active = notification
     this.history = [notification, ...this.history].slice(0, 100)
     if ((input.vibrate ?? true) && this.vibrationEnabled) vibrate()
+    if ((input.vibrate ?? true) && this.vibrationEnabled && (input.fullscreen ?? false)) vibrate([300, 100, 300, 100, 300])
     this.listeners.forEach((l) => l(notification))
     this.historyListeners.forEach((l) => l())
     return notification
