@@ -1,3 +1,5 @@
+import { SPEECH_RECOGNITION_LANGUAGES } from '@/config/app'
+
 /**
  * Shared speech-to-text engine (Phase 3) — used by TalkTogether,
  * SpeakForMe (two-way mode) and later ClearVisit/QueueSense.
@@ -81,18 +83,29 @@ function getRecognitionCtor(): SpeechRecognitionCtor | null {
 
 /** Recognition languages offered in the UI. */
 export const RECOGNITION_LANGUAGES = [
-  { code: 'en-MY', label: 'English (Malaysia)' },
-  { code: 'en-US', label: 'English (US)' },
-  { code: 'ms-MY', label: 'Bahasa Melayu' },
-  { code: 'zh-CN', label: '中文 (普通话)' },
-] as const
+  ...SPEECH_RECOGNITION_LANGUAGES.map(({ bcp47, label }) => ({ code: bcp47, label })),
+]
 
 const SUPPORTED_LANGS = new Set<string>(RECOGNITION_LANGUAGES.map((l) => l.code))
+
+/** Mixed-language sessions rotate through these engines in order,
+ *  restarting the recognition engine on each engine's natural end. */
+const MIX_LANGUAGES = ['en-MY', 'ms-MY', 'zh-CN', 'yue-Hant-HK'] as const
+export const MIX_LANGUAGE_CODE = 'mix'
+
+/** UI-facing language choices: the four single languages + "mix all". */
+export const LANGUAGE_CHOICES = [
+  ...RECOGNITION_LANGUAGES,
+  { code: MIX_LANGUAGE_CODE, label: 'Mix (all languages)' },
+] as const
 
 interface SpeechRecognitionService {
   status: SpeechStatus
   language: string
-  recognition: SpeechRecognitionLike | null
+  /** The user-selected session language; 'mix' rotates engines. */
+  sessionLanguage: string
+  mixIndex: number
+  recognition: null | SpeechRecognitionLike
   sessionActive: boolean
   autoRestart: boolean
   lastError: string | null
@@ -122,7 +135,9 @@ interface SpeechRecognitionService {
 const speechRecognitionService: SpeechRecognitionService = {
   status: 'idle' as SpeechStatus,
   language: 'en-MY',
-  recognition: null as SpeechRecognitionLike | null,
+  sessionLanguage: 'en-MY',
+  mixIndex: 0,
+  recognition: null,
   sessionActive: false, // user wants recognition running (not paused)
   autoRestart: false, // recover from unexpected onend while session active
   lastError: null as string | null,
@@ -193,25 +208,28 @@ const speechRecognitionService: SpeechRecognitionService = {
 
   // -- session control ----------------------------------------------------
 
-  /** Start recognition in the given language. */
+  /** Start recognition in the given language ('mix' rotates engines). */
   async start(language?: string): Promise<boolean> {
-    const lang = language ?? this.language
-    if (this.status === 'listening') return true
+    const lang = language ?? this.sessionLanguage
+    if (this.status === 'listening' || this.status === 'starting') return true
+    this.lastError = null
     if (!this.isSupported()) {
       this.setStatus('unsupported')
       return false
     }
-    if (!this.isLanguageSupported(lang)) {
+    if (lang !== MIX_LANGUAGE_CODE && !this.isLanguageSupported(lang)) {
       this.lastError = `Language ${lang} not supported`
       this.setStatus('error')
       return false
     }
-    this.language = lang
+    this.sessionLanguage = lang
+    this.mixIndex = 0
+    this.language = lang === MIX_LANGUAGE_CODE ? MIX_LANGUAGES[0] : lang
 
+    this.setStatus('starting')
     const micOk = await this.requestMicrophone()
     if (!micOk) return false
 
-    this.setStatus('starting')
     this.sessionActive = true
     this.autoRestart = true
     this.startedAt = Date.now()
@@ -290,6 +308,12 @@ const speechRecognitionService: SpeechRecognitionService = {
       // transient errors. Restart ONLY while the user's session is active
       // and they did not pause/stop (never override explicit user intent).
       if (this.sessionActive && this.autoRestart && this.status !== 'paused') {
+        // Mixed-language sessions rotate to the next engine on each end,
+        // so every language gets a turn at the ongoing conversation.
+        if (this.sessionLanguage === MIX_LANGUAGE_CODE) {
+          this.mixIndex = (this.mixIndex + 1) % MIX_LANGUAGES.length
+          this.language = MIX_LANGUAGES[this.mixIndex]
+        }
         window.setTimeout(() => {
           if (this.sessionActive && this.autoRestart && this.status !== 'paused') {
             this.startEngine()
@@ -300,15 +324,19 @@ const speechRecognitionService: SpeechRecognitionService = {
       }
     }
 
+    this.recognition = recognition
+    this.setStatus('starting')
     try {
       recognition.start()
-      this.recognition = recognition
-      this.setStatus('listening')
       return true
-    } catch {
-      // start() throws InvalidStateError if already started — recover.
-      this.lastError = 'already-started'
-      return this.status === 'listening'
+    } catch (error) {
+      const name = error instanceof DOMException ? error.name : 'start-failed'
+      this.lastError = name === 'InvalidStateError' ? 'already-started' : name
+      this.sessionActive = false
+      this.autoRestart = false
+      this.abortEngine()
+      this.setStatus('error')
+      return false
     }
   },
 
@@ -337,15 +365,19 @@ const speechRecognitionService: SpeechRecognitionService = {
     this.abortEngine()
     this.lastFinalText = ''
     this.startedAt = 0
+    this.mixIndex = 0
     this.releaseMicrophone()
     this.interimListeners.forEach((l) => l(''))
     this.setStatus('idle')
   },
 
-  /** Switch recognition language mid-session (restarts the engine). */
+  /** Switch recognition language mid-session (restarts the engine).
+   *  'mix' rotates through all supported languages. */
   setLanguage(lang: string): boolean {
-    if (!this.isLanguageSupported(lang)) return false
-    this.language = lang
+    if (lang !== MIX_LANGUAGE_CODE && !this.isLanguageSupported(lang)) return false
+    this.sessionLanguage = lang
+    this.mixIndex = 0
+    this.language = lang === MIX_LANGUAGE_CODE ? MIX_LANGUAGES[0] : lang
     if (this.status === 'listening' && this.sessionActive) {
       this.abortEngine()
       return this.startEngine()
@@ -371,3 +403,4 @@ const speechRecognitionService: SpeechRecognitionService = {
 }
 
 export default speechRecognitionService
+

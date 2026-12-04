@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
   Copy,
@@ -9,25 +9,23 @@ import {
   Play,
   Sparkles,
   Square,
-  Users,
   Volume2,
 } from 'lucide-react'
 import { useI18n } from '@/contexts/I18nContext'
 import { useSettings } from '@/contexts/SettingsContext'
 import { getModule } from '@/config/modules'
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition'
-import { RECOGNITION_LANGUAGES } from '@/services/speechRecognitionService'
+import { LANGUAGE_CHOICES, MIX_LANGUAGE_CODE } from '@/services/speechRecognitionService'
 import textToSpeechService from '@/services/textToSpeechService'
 import activityService from '@/services/activityService'
-import storageService from '@/services/storageService'
 import { api } from '@/services/api'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader, CardContent } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Select'
-import { TextInput, TextArea, Field } from '@/components/ui/Input'
+import { TextInput, TextArea } from '@/components/ui/Input'
 import { Alert, EmptyState } from '@/components/ui/Feedback'
 import { StatusPill } from '@/components/shared/StatusPill'
-import { findHighlights, isQuestion, renderHighlighted } from '@/utils/highlighting'
+import { isQuestion } from '@/utils/highlighting'
 import { formatDuration, formatTimestamp, cn } from '@/utils/helpers'
 
 type Phase = 'setup' | 'live' | 'ended'
@@ -51,7 +49,6 @@ interface AskAnswer {
   supporting_excerpts: { segment_id: string; excerpt: string; timestamp: string }[]
 }
 
-const CONVERSATION_TYPES = ['family', 'casual', 'meeting', 'classroom', 'other'] as const
 const CATCH_UP_RANGES = [
   { key: '1', minutes: 1 },
   { key: '5', minutes: 5 },
@@ -59,27 +56,16 @@ const CATCH_UP_RANGES = [
   { key: 'all', minutes: null },
 ] as const
 
-const SETTINGS_KEY = 'talk-together:settings'
-
-interface TtSettings {
-  title: string
-  keywords: string
-  type: string
-}
-
 export default function TalkTogether() {
   const { t, language } = useI18n()
   const { settings } = useSettings()
   const mod = getModule('talk-together')
   const speech = useSpeechRecognition()
   const [phase, setPhase] = useState<Phase>('setup')
-  const [ttSettings, setTtSettings] = useState<TtSettings>(() => ({
-    title: '',
-    keywords: '',
-    type: 'family',
-    ...storageService.get<Partial<TtSettings>>(SETTINGS_KEY, {}),
-  }))
+  const [recognitionLanguage, setRecognitionLanguage] = useState('en-MY')
   const [responseDraft, setResponseDraft] = useState('')
+  const [speakPending, setSpeakPending] = useState(false)
+  const [speakError, setSpeakError] = useState(false)
   const [summary, setSummary] = useState<SummaryPayload | null>(null)
   const [summaryLoading, setSummaryLoading] = useState(false)
   const [summaryError, setSummaryError] = useState<string | null>(null)
@@ -93,20 +79,7 @@ export default function TalkTogether() {
   const transcriptRef = useRef<HTMLDivElement | null>(null)
   const pinnedToBottom = useRef(true)
 
-  const keywords = useMemo(
-    () =>
-      ttSettings.keywords
-        .split(/[,，]/)
-        .map((k) => k.trim())
-        .filter(Boolean),
-    [ttSettings.keywords],
-  )
-
-  useEffect(() => {
-    storageService.set(SETTINGS_KEY, ttSettings)
-  }, [ttSettings])
-
-  // Check AI availability once per session phase.
+  // Check AI availability once the live phase starts.
   useEffect(() => {
     if (phase !== 'live') return
     void api
@@ -135,7 +108,12 @@ export default function TalkTogether() {
 
   const startConversation = () => {
     setPhase('live')
-    void speech.start(settings.speechLanguage)
+    void speech.start(recognitionLanguage)
+  }
+
+  const changeRecognitionLanguage = (nextLanguage: string) => {
+    setRecognitionLanguage(nextLanguage)
+    if (phase === 'live') speech.setLanguage(nextLanguage)
   }
 
   const endConversation = () => {
@@ -144,7 +122,7 @@ export default function TalkTogether() {
     activityService.record({
       moduleId: 'talk-together',
       activityType: 'conversation-session',
-      title: ttSettings.title || 'Conversation ended',
+      title: 'Conversation ended',
       description: `${speech.segments.length} segments over ${formatDuration(speech.elapsed)}.`,
       metadata: { segments: speech.segments.length, seconds: Math.round(speech.elapsed) },
     })
@@ -157,35 +135,41 @@ export default function TalkTogether() {
     setResponseDraft('')
   }
 
-  const speakResponse = () => {
+  const speakResponse = async () => {
     const text = responseDraft.trim()
-    if (!text) return
+    if (!text || speakPending) return
+    setSpeakPending(true)
+    setSpeakError(false)
     // Pause recognition while speaking so our own TTS output is not
     // recognised back into the transcript (echo-loop prevention).
     const wasListening = speech.status === 'listening'
     if (wasListening) speech.pause()
-    void textToSpeechService
-      .speak(text, {
+    try {
+      const result = await textToSpeechService.speak(text, {
         lang: settings.ttsLanguage,
         voiceURI: settings.ttsVoiceURI,
         rate: settings.ttsRate,
       })
-      .catch(() => undefined)
-      .finally(() => {
-        if (wasListening) speech.resume()
-      })
-    speech.addTypedSegment(text, 'you')
-    setResponseDraft('')
+      if (result !== 'spoken') {
+        setSpeakError(true)
+        return
+      }
+      speech.addTypedSegment(text, 'you')
+      setResponseDraft('')
+    } catch {
+      setSpeakError(true)
+    } finally {
+      setSpeakPending(false)
+      if (wasListening) speech.resume()
+    }
   }
 
   const exportTranscript = () => {
     const lines = speech.segments.map((s) => {
       const ts = new Date(s.timestamp).toLocaleTimeString()
-      const speaker = s.speaker ? `${s.speaker}: ` : ''
-      return `[${ts}] ${speaker}${s.text}`
+      return `[${ts}] ${s.text}`
     })
-    const header = ttSettings.title ? `# ${ttSettings.title}\n\n` : ''
-    const blob = new Blob([header + lines.join('\n')], { type: 'text/plain' })
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -200,6 +184,8 @@ export default function TalkTogether() {
 
   // -- AI: Catch Me Up + Ask -------------------------------------------------
 
+  const finalSegments = () => speech.segments.filter((s) => s.isFinal)
+
   const fetchSummary = async (minutes: number | null) => {
     setSummaryLoading(true)
     setSummaryError(null)
@@ -207,7 +193,7 @@ export default function TalkTogether() {
     try {
       const sinceMs = minutes === null ? undefined : Math.max(0, (speech.elapsed - minutes * 60) * 1000)
       const result = await api.post<{ summary: SummaryPayload }>('/api/conversations/catch-up', {
-        segments: speech.segments.filter((s) => s.isFinal),
+        segments: finalSegments(),
         sinceMs,
         outputLanguage: settings.language,
       })
@@ -229,7 +215,7 @@ export default function TalkTogether() {
     setAskDraft('')
     try {
       const result = await api.post<{ answer: AskAnswer }>('/api/conversations/ask', {
-        segments: speech.segments.filter((s) => s.isFinal),
+        segments: finalSegments(),
         question: q,
         outputLanguage: settings.language,
       })
@@ -253,12 +239,6 @@ export default function TalkTogether() {
   const renderSegment = (segment: (typeof speech.segments)[number]) => {
     const isUser = segment.source === 'typed'
     const isQ = isQuestion(segment.text)
-    const highlights = findHighlights(segment.text, keywords, false)
-    const parts = renderHighlighted(segment.text, highlights)
-    const highlightClass = (kind?: string) =>
-      kind === 'keyword'
-        ? 'bg-yellow-soft font-semibold rounded px-0.5'
-        : 'bg-mint-soft rounded px-0.5'
     return (
       <div
         key={segment.id}
@@ -267,22 +247,18 @@ export default function TalkTogether() {
           isUser ? 'self-end bg-purple-deep text-white' : 'self-start bg-surface border border-ink/10',
         )}
       >
-        <p className={cn('text-lg leading-relaxed', isUser ? 'text-white' : 'text-ink')}>
-          {parts.map((part, i) => (
-            <span key={i} className={part.kind && !isUser ? highlightClass(part.kind) : undefined}>
-              {part.text}
-            </span>
-          ))}
-        </p>
+        <p className={cn('text-lg leading-relaxed', isUser ? 'text-white' : 'text-ink')}>{segment.text}</p>
         <p className={cn('mt-1 text-xs', isUser ? 'text-white/70' : 'text-ink-soft')}>
-          {isUser ? t('modules.talk-together.you') : formatTimestamp(segment.timestamp, language)}
+          {isUser
+            ? t('modules.talk-together.you')
+            : `${formatTimestamp(segment.timestamp, language)}${segment.language && recognitionLanguage === MIX_LANGUAGE_CODE ? ` · ${segment.language}` : ''}`}
           {isQ && !isUser && <span className="ml-2">· {t('modules.talk-together.possibleQuestion')}</span>}
         </p>
       </div>
     )
   }
 
-  // -- SETUP phase -----------------------------------------------------------
+  // -- SETUP phase (minimal: consent + start) ---------------------------------
 
   if (phase === 'setup') {
     return (
@@ -304,59 +280,19 @@ export default function TalkTogether() {
         {!speech.supported && <Alert tone="warning">{t('modules.talk-together.recognitionUnsupported')}</Alert>}
 
         <Card>
-          <CardHeader title={t('modules.talk-together.setupTitle')} icon={<Users size={20} aria-hidden="true" className="text-purple-deep" />} />
           <CardContent>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t('modules.talk-together.title')} htmlFor="tt-title">
-                <TextInput
-                  id="tt-title"
-                  placeholder={t('modules.talk-together.titlePlaceholder')}
-                  value={ttSettings.title}
-                  onChange={(e) => setTtSettings((s) => ({ ...s, title: e.target.value }))}
-                  aria-label={t('modules.talk-together.title')}
-                />
-              </Field>
-              <Select
-                label={t('modules.talk-together.type')}
-                value={ttSettings.type}
-                onChange={(e) => setTtSettings((s) => ({ ...s, type: e.target.value }))}
-              >
-                {CONVERSATION_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {t(`modules.talk-together.types.${type}`)}
-                  </option>
-                ))}
-              </Select>
-              <div>
-                <span className="mb-1.5 block text-sm font-semibold text-ink">{t('modules.talk-together.recognitionLanguage')}</span>
-                <p className="rounded-xl bg-surface px-4 py-2.5 text-ink">
-                  {RECOGNITION_LANGUAGES.find((l) => l.code === settings.speechLanguage)?.label ?? settings.speechLanguage}
-                  <span className="ml-2 text-sm text-ink-soft">({t('settings.speechLanguage')})</span>
-                </p>
-              </div>
-              <Field label={t('modules.talk-together.keywords')} htmlFor="tt-keywords" hint={t('modules.talk-together.keywordsHint')}>
-                <TextInput
-                  id="tt-keywords"
-                  placeholder={t('modules.talk-together.keywordsPlaceholder')}
-                  value={ttSettings.keywords}
-                  onChange={(e) => setTtSettings((s) => ({ ...s, keywords: e.target.value }))}
-                  aria-label={t('modules.talk-together.keywords')}
-                />
-              </Field>
-            </div>
-            <div className="mt-5">
-              <Button size="lg" onClick={startConversation} disabled={!speech.supported}>
-                <Play size={20} aria-hidden="true" />
-                {t('modules.talk-together.start')}
-              </Button>
-            </div>
+            <Button size="lg" onClick={startConversation} disabled={!speech.supported}>
+              <Play size={20} aria-hidden="true" />
+              {t('modules.talk-together.start')}
+            </Button>
+            <p className="mt-3 text-sm text-ink-soft">{t('modules.talk-together.languageAfterStart')}</p>
           </CardContent>
         </Card>
       </div>
     )
   }
 
-  // -- ENDED phase -----------------------------------------------------------
+  // -- ENDED phase -------------------------------------------------------------
 
   if (phase === 'ended') {
     return (
@@ -410,7 +346,7 @@ export default function TalkTogether() {
     )
   }
 
-  // -- LIVE phase -------------------------------------------------------------
+  // -- LIVE phase ----------------------------------------------------------------
 
   const statusPill = speech.status === 'listening' ? 'on' : speech.status === 'denied' || speech.status === 'error' || speech.status === 'unsupported' ? 'error' : 'off'
 
@@ -419,7 +355,7 @@ export default function TalkTogether() {
       {/* Controls header */}
       <Card className="sticky top-16 z-10">
         <CardHeader
-          title={ttSettings.title || t('modules.talk-together.liveTitle')}
+          title={t('modules.talk-together.liveTitle')}
           icon={<MessageSquare size={20} aria-hidden="true" className="text-purple-deep" />}
           actions={
             <div className="flex flex-col items-end gap-2">
@@ -431,6 +367,23 @@ export default function TalkTogether() {
           }
         />
         <CardContent className="!py-3">
+          {/* Language selection — available once the conversation starts */}
+          <div className="mb-3 max-w-sm">
+            <Select
+              label={t('modules.talk-together.recognitionLanguage')}
+              value={recognitionLanguage}
+              onChange={(event) => changeRecognitionLanguage(event.target.value)}
+            >
+              {LANGUAGE_CHOICES.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.code === MIX_LANGUAGE_CODE ? t('modules.talk-together.mixLanguage') : item.label}
+                </option>
+              ))}
+            </Select>
+            {recognitionLanguage === MIX_LANGUAGE_CODE && (
+              <p className="mt-1.5 text-sm text-ink-soft">{t('modules.talk-together.mixHint')}</p>
+            )}
+          </div>
           <div className="flex flex-wrap gap-3">
             {speech.status === 'listening' ? (
               <Button variant="secondary" onClick={speech.pause}>
@@ -438,7 +391,10 @@ export default function TalkTogether() {
                 {t('modules.talk-together.pause')}
               </Button>
             ) : (
-              <Button onClick={speech.status === 'paused' ? speech.resume : () => void speech.start(settings.speechLanguage)}>
+              <Button
+                onClick={speech.status === 'paused' ? speech.resume : () => void speech.start(recognitionLanguage)}
+                disabled={speech.status === 'starting'}
+              >
                 <Play size={18} aria-hidden="true" />
                 {speech.status === 'paused' ? t('modules.talk-together.resume') : t('modules.talk-together.start')}
               </Button>
@@ -472,6 +428,18 @@ export default function TalkTogether() {
               )}
             </div>
           </div>
+          {speech.status === 'error' && (
+            <Alert tone="error" className="mt-3">
+              {t('modules.talk-together.recognitionError')}
+              {speech.lastError && <> <span className="font-mono">({speech.lastError})</span></>}
+            </Alert>
+          )}
+          {speech.status === 'denied' && (
+            <Alert tone="error" className="mt-3">{t('modules.talk-together.recognitionDenied')}</Alert>
+          )}
+          {speech.status === 'starting' && (
+            <p className="mt-3 text-sm text-ink-soft">{t('modules.talk-together.status.starting')}</p>
+          )}
           {!aiEnabled && <p className="mt-2 text-sm text-ink-soft">{t('modules.talk-together.aiUnavailable')}</p>}
         </CardContent>
       </Card>
@@ -518,21 +486,25 @@ export default function TalkTogether() {
           <TextArea
             rows={2}
             value={responseDraft}
-            onChange={(e) => setResponseDraft(e.target.value)}
+            onChange={(e) => {
+              setResponseDraft(e.target.value)
+              setSpeakError(false)
+            }}
             placeholder={t('modules.talk-together.responsePlaceholder')}
             aria-label={t('modules.talk-together.typeResponse')}
             className="text-lg"
           />
           <div className="mt-3 flex flex-wrap gap-3">
-            <Button onClick={speakResponse} disabled={!responseDraft.trim()}>
+            <Button onClick={() => void speakResponse()} disabled={!responseDraft.trim() || speakPending}>
               <Volume2 size={18} aria-hidden="true" />
-              {t('modules.talk-together.speakAndSend')}
+              {speakPending ? t('modules.talk-together.speaking') : t('modules.talk-together.speakAndSend')}
             </Button>
             <Button variant="secondary" onClick={sendResponse} disabled={!responseDraft.trim()}>
               <Hand size={18} aria-hidden="true" />
               {t('modules.talk-together.addToTranscript')}
             </Button>
           </div>
+          {speakError && <p role="alert" className="mt-3 text-sm text-red-700">{t('errors.ttsFailed')}</p>}
         </CardContent>
       </Card>
 

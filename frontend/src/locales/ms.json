@@ -120,23 +120,11 @@
     "talk-together": {
       "name": "TalkTogether",
       "description": "Sertai setiap perbualan.",
-      "setupTitle": "Perbualan baharu",
-      "title": "Tajuk perbualan (pilihan)",
-      "titlePlaceholder": "cth. Makan malam keluarga",
-      "type": "Jenis perbualan",
-      "types": {
-        "family": "Perjumpaan keluarga",
-        "casual": "Perbualan santai",
-        "meeting": "Mesyuarat",
-        "classroom": "Bilik darjah",
-        "other": "Lain-lain"
-      },
       "recognitionLanguage": "Bahasa pengecaman",
-      "keywords": "Nama & kata kunci untuk tonjolkan",
-      "keywordsPlaceholder": "cth. Sarah, Ali, temu janji",
-      "keywordsHint": "Pisahkan dengan koma. Sebutan akan ditonjolkan dalam transkrip.",
       "consentReminder": "Sila maklumkan kepada semua bahawa perbualan ini sedang ditranskripkan. Mikrofon hanya bermula apabila anda menekan Mula.",
       "recognitionUnsupported": "Pengecaman pertuturan langsung tidak disokong dalam pelayar ini. Chrome atau Edge disyorkan.",
+      "recognitionError": "Pengecaman pertuturan tidak dapat dimulakan. Semak sambungan dan kebenaran mikrofon, atau cuba Chrome atau Edge. Ralat pelayar:",
+      "recognitionDenied": "Akses mikrofon disekat. Benarkan akses mikrofon untuk laman ini dalam tetapan pelayar, kemudian cuba lagi.",
       "start": "Mulakan Perbualan",
       "pause": "Jeda",
       "resume": "Sambung",
@@ -159,6 +147,7 @@
       "typeResponse": "Balasan anda",
       "responsePlaceholder": "Taip apa yang anda mahu katakan…",
       "speakAndSend": "Sebut & hantar",
+      "speaking": "Sedang bercakap…",
       "addToTranscript": "Tambah ke transkrip",
       "catchMeUp": "Kemas kini saya",
       "catchMeUpOptions": {
@@ -198,7 +187,10 @@
       "copyTranscript": "Salin transkrip",
       "newConversation": "Perbualan baharu",
       "transcriptReview": "Transkrip",
-      "privacyNote": "Pertuturan ditranskrip dalam pelayar anda dan dihantar ke perkhidmatan AI hanya apabila anda meminta ringkasan atau bertanya. Tiada apa-apa disimpan melainkan anda memilih untuk."
+      "privacyNote": "Pertuturan ditranskrip dalam pelayar anda dan dihantar ke perkhidmatan AI hanya apabila anda meminta ringkasan atau bertanya. Tiada apa-apa disimpan melainkan anda memilih untuk.",
+      "languageAfterStart": "Anda boleh menukar bahasa pengecaman pada bila-bila masa semasa perbualan.",
+      "mixLanguage": "Campur (semua bahasa)",
+      "mixHint": "Pengecaman bergilir melalui Bahasa Inggeris, Melayu, Mandarin dan Kantonis supaya perbualan bercampur dapat ditangkap."
     },
     "sign-bridge": {
       "name": "SignBridge",

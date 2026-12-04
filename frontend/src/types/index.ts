@@ -29,7 +29,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   textSize: 'standard',
   highContrast: false,
   reducedMotion: false,
-  speechLanguage: 'en-US',
+  speechLanguage: 'en-MY',
   ttsLanguage: 'en-US',
   ttsVoiceURI: null,
   ttsRate: 1,

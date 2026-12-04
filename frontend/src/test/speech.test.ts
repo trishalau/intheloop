@@ -8,8 +8,8 @@ describe('speech recognition service', () => {
     expect(speechRecognitionService.isSupported()).toBe(false)
   })
 
-  it('exposes the four supported recognition languages', () => {
-    expect(RECOGNITION_LANGUAGES.map((l) => l.code)).toEqual(['en-MY', 'en-US', 'ms-MY', 'zh-CN'])
+  it('exposes the supported recognition languages', () => {
+    expect(RECOGNITION_LANGUAGES.map((l) => l.code)).toEqual(['en-MY', 'en-US', 'ms-MY', 'zh-CN', 'yue-Hant-HK'])
   })
 
   it('validates language support', () => {
@@ -113,5 +113,25 @@ describe('renderHighlighted', () => {
 
   it('returns single part when no highlights', () => {
     expect(renderHighlighted('plain', [])).toEqual([{ text: 'plain' }])
+  })
+})
+
+describe('mixed-language mode', () => {
+  it('exposes five language choices including mix', async () => {
+    const { LANGUAGE_CHOICES, MIX_LANGUAGE_CODE } = await import('@/services/speechRecognitionService')
+    const codes = LANGUAGE_CHOICES.map((l) => l.code)
+    expect(codes).toEqual(['en-MY', 'en-US', 'ms-MY', 'zh-CN', 'yue-Hant-HK', 'mix'])
+    expect(MIX_LANGUAGE_CODE).toBe('mix')
+  })
+
+  it('setLanguage accepts mix and sets the first rotation language', async () => {
+    const svc = (await import('@/services/speechRecognitionService')).default
+    expect(svc.sessionLanguage).not.toBe('mix')
+    const ok = svc.setLanguage('mix')
+    expect(ok).toBe(true)
+    expect(svc.sessionLanguage).toBe('mix')
+    expect(['en-MY', 'ms-MY', 'zh-CN', 'yue-Hant-HK']).toContain(svc.language)
+    // clean up so other tests aren't affected
+    svc.setLanguage('en-MY')
   })
 })

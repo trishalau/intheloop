@@ -75,6 +75,10 @@ export function useSpeechRecognition() {
     return segment
   }, [])
 
+  const assignSpeaker = useCallback((id: string, speaker: string | undefined) => {
+    setSegments((prev) => prev.map((segment) => (segment.id === id ? { ...segment, speaker } : segment)))
+  }, [])
+
   const resetSegments = useCallback(() => setSegments([]), [])
 
   return {
@@ -90,6 +94,7 @@ export function useSpeechRecognition() {
     stop,
     setLanguage,
     addTypedSegment,
+    assignSpeaker,
     resetSegments,
   }
 }

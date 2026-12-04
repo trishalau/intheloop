@@ -152,9 +152,9 @@ const soundRecognitionService = {
     this.paused = false
 
     this.setStatus('model-loading')
-    const modelReady = await this.probeModelWithRetry()
-    if (!modelReady) {
-      this.setStatus('model-unavailable')
+    const modelProbe = await this.probeModelWithRetry()
+    if (modelProbe !== 'ready') {
+      this.setStatus(modelProbe)
       return false
     }
 
@@ -301,25 +301,27 @@ const soundRecognitionService = {
    * loading' (sound_model.loading = true). Retry for up to ~15 s before
    * declaring the model unavailable.
    */
-  async probeModelWithRetry(totalMs = 15_000): Promise<boolean> {
+  async probeModelWithRetry(totalMs = 15_000): Promise<'ready' | 'model-unavailable' | 'network-error'> {
     const started = Date.now()
     let sawLoading = false
     while (Date.now() - started < totalMs) {
       try {
         const caps = await api.capabilities()
-        if (caps.features?.audio_classify === true) return true
+        if (caps.features?.audio_classify === true) return 'ready'
         const loading = (caps as { sound_model?: { loading?: boolean } }).sound_model?.loading
         if (loading) sawLoading = true
         else if (sawLoading) {
           // Was loading, stopped, still unavailable → genuine failure.
-          return false
+          return 'model-unavailable'
         }
       } catch {
-        return false // backend unreachable — not a loading state
+        // Keep a connection problem distinct from a responding backend
+        // whose sound model failed to load.
+        return 'network-error'
       }
       await new Promise((r) => setTimeout(r, 1_500))
     }
-    return false
+    return 'model-unavailable'
   },
 
   // -- classification + post-processing ------------------------------------

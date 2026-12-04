@@ -20,6 +20,7 @@ export interface TtsOptions {
 const textToSpeechService = {
   listeners: new Set<() => void>(),
   speaking: false,
+  cancelActive: null as (() => void) | null,
 
   isSupported(): boolean {
     return typeof window !== 'undefined' && 'speechSynthesis' in window
@@ -62,46 +63,68 @@ const textToSpeechService = {
     return this.getVoices().filter((v) => v.lang.toLowerCase().startsWith(prefix))
   },
 
-  /** Speak text. Resolves when speech ends (or immediately when unsupported). */
-  speak(text: string, options: TtsOptions = {}): Promise<'spoken' | 'unsupported'> {
+  /** Speak text and resolve when it ends, is cancelled, or is unsupported. */
+  speak(text: string, options: TtsOptions = {}): Promise<'spoken' | 'unsupported' | 'cancelled'> {
     if (!this.isSupported() || !text.trim()) {
       // Unsupported browser: still surface feedback via the caller's fallback.
       return Promise.resolve('unsupported')
     }
+    // Replace only an active utterance. Calling cancel() before every new
+    // utterance can make some browsers drop the new utterance as well.
+    if (this.cancelActive) this.stop()
+
     return new Promise((resolve, reject) => {
-      window.speechSynthesis.cancel()
-      const utterance = new SpeechSynthesisUtterance(text)
-      utterance.lang = options.lang ?? 'en-US'
-      utterance.rate = options.rate ?? 1
-      utterance.pitch = options.pitch ?? 1
-
-      const voices = window.speechSynthesis.getVoices()
-      const chosen =
-        (options.voiceURI && voices.find((v) => v.voiceURI === options.voiceURI)) ||
-        voices.find((v) => v.lang === utterance.lang) ||
-        voices.find((v) => v.lang.split('-')[0] === utterance.lang.split('-')[0])
-      if (chosen) utterance.voice = chosen
-
-      utterance.onstart = () => {
-        this.speaking = true
-        this.notify()
-      }
-      utterance.onend = () => {
+      let settled = false
+      const finish = (result: 'spoken' | 'cancelled') => {
+        if (settled) return
+        settled = true
+        this.cancelActive = null
         this.speaking = false
         this.notify()
-        resolve('spoken')
+        resolve(result)
       }
-      utterance.onerror = () => {
+      const fail = (error: unknown) => {
+        if (settled) return
+        settled = true
+        this.cancelActive = null
         this.speaking = false
         this.notify()
-        reject(new Error('tts-failed'))
+        reject(error instanceof Error ? error : new Error('tts-failed'))
       }
 
-      window.speechSynthesis.speak(utterance)
+      this.cancelActive = () => finish('cancelled')
+      try {
+        const utterance = new SpeechSynthesisUtterance(text)
+        utterance.lang = options.lang ?? 'en-US'
+        utterance.rate = options.rate ?? 1
+        utterance.pitch = options.pitch ?? 1
+
+        const voices = window.speechSynthesis.getVoices()
+        const chosen =
+          (options.voiceURI && voices.find((v) => v.voiceURI === options.voiceURI)) ||
+          voices.find((v) => v.lang === utterance.lang) ||
+          voices.find((v) => v.lang.split('-')[0] === utterance.lang.split('-')[0])
+        if (chosen) utterance.voice = chosen
+
+        utterance.onstart = () => {
+          if (settled) return
+          this.speaking = true
+          this.notify()
+        }
+        utterance.onend = () => finish('spoken')
+        utterance.onerror = () => fail(new Error('tts-failed'))
+
+        window.speechSynthesis.speak(utterance)
+      } catch (error) {
+        fail(error)
+      }
     })
   },
 
   stop() {
+    const cancelActive = this.cancelActive
+    this.cancelActive = null
+    cancelActive?.()
     if (this.isSupported()) {
       window.speechSynthesis.cancel()
     }

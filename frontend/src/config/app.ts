@@ -17,6 +17,15 @@ export const INTERFACE_LANGUAGES = [
 
 export type LanguageCode = (typeof INTERFACE_LANGUAGES)[number]['code']
 
+/** Recognition locales offered by TalkTogether and speech settings. */
+export const SPEECH_RECOGNITION_LANGUAGES = [
+  { label: 'English (Malaysia)', bcp47: 'en-MY' },
+  { label: 'English (US)', bcp47: 'en-US' },
+  { label: 'Bahasa Melayu (Malaysia)', bcp47: 'ms-MY' },
+  { label: 'Mandarin Chinese (Mainland China)', bcp47: 'zh-CN' },
+  { label: 'Cantonese (Hong Kong)', bcp47: 'yue-Hant-HK' },
+] as const
+
 /** Speech recognition / TTS target languages (may differ from UI language). */
 export const SPEECH_LANGUAGES = [
   { code: 'en', label: 'English', bcp47: 'en-US' },

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Contrast, Gauge, Languages, RotateCcw, Vibrate, Volume2, BellRing } from 'lucide-react'
 import { useI18n } from '@/contexts/I18nContext'
 import { useSettings } from '@/contexts/SettingsContext'
-import { INTERFACE_LANGUAGES, SPEECH_LANGUAGES } from '@/config/app'
+import { INTERFACE_LANGUAGES, SPEECH_LANGUAGES, SPEECH_RECOGNITION_LANGUAGES } from '@/config/app'
 import textToSpeechService from '@/services/textToSpeechService'
 import { Card, CardHeader, CardContent } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -173,7 +173,7 @@ export default function Settings() {
               value={settings.speechLanguage}
               onChange={(e) => update({ speechLanguage: e.target.value })}
             >
-              {SPEECH_LANGUAGES.map((lang) => (
+              {SPEECH_RECOGNITION_LANGUAGES.map((lang) => (
                 <option key={lang.bcp47} value={lang.bcp47}>
                   {lang.label}
                 </option>

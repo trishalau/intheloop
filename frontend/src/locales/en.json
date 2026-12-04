@@ -120,23 +120,11 @@
     "talk-together": {
       "name": "TalkTogether",
       "description": "Be part of every conversation.",
-      "setupTitle": "New conversation",
-      "title": "Conversation title (optional)",
-      "titlePlaceholder": "e.g. Family dinner",
-      "type": "Conversation type",
-      "types": {
-        "family": "Family gathering",
-        "casual": "Casual conversation",
-        "meeting": "Meeting",
-        "classroom": "Classroom",
-        "other": "Other"
-      },
       "recognitionLanguage": "Recognition language",
-      "keywords": "Names & keywords to highlight",
-      "keywordsPlaceholder": "e.g. Sarah, Ali, appointment",
-      "keywordsHint": "Separate with commas. Mentions will be highlighted in the transcript.",
       "consentReminder": "Please let everyone know this conversation is being transcribed. The microphone only starts when you press Start.",
       "recognitionUnsupported": "Live speech recognition is not supported in this browser. Chrome or Edge is recommended.",
+      "recognitionError": "Speech recognition could not start. Check your connection and microphone permission, or try Chrome or Edge. Browser error:",
+      "recognitionDenied": "Microphone access was blocked. Allow microphone access for this site in your browser settings, then try again.",
       "start": "Start Conversation",
       "pause": "Pause",
       "resume": "Resume",
@@ -159,6 +147,7 @@
       "typeResponse": "Your response",
       "responsePlaceholder": "Type what you want to say…",
       "speakAndSend": "Speak & send",
+      "speaking": "Speaking…",
       "addToTranscript": "Add to transcript",
       "catchMeUp": "Catch me up",
       "catchMeUpOptions": {
@@ -198,7 +187,10 @@
       "copyTranscript": "Copy transcript",
       "newConversation": "New conversation",
       "transcriptReview": "Transcript",
-      "privacyNote": "Speech is transcribed in your browser and sent to the AI service only when you request a summary or ask a question. Nothing is saved unless you choose to."
+      "privacyNote": "Speech is transcribed in your browser and sent to the AI service only when you request a summary or ask a question. Nothing is saved unless you choose to.",
+      "languageAfterStart": "You can change the recognition language any time during the conversation.",
+      "mixLanguage": "Mix (all languages)",
+      "mixHint": "Recognition rotates through English, Malay, Mandarin and Cantonese so mixed conversations are captured."
     },
     "sign-bridge": {
       "name": "SignBridge",

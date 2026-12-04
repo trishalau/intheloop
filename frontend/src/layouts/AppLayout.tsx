@@ -5,7 +5,7 @@ import { useI18n } from '@/contexts/I18nContext'
 import { EVERYDAY_MODULES, FLAGSHIP_MODULES } from '@/config/modules'
 import { Wordmark, LogoMark } from '@/components/shared/Logo'
 import { Select } from '@/components/ui/Select'
-import { INTERFACE_LANGUAGES, SPEECH_LANGUAGES, type LanguageCode } from '@/config/app'
+import { INTERFACE_LANGUAGES, SPEECH_RECOGNITION_LANGUAGES, type LanguageCode } from '@/config/app'
 import { useSettings } from '@/contexts/SettingsContext'
 import { cn } from '@/utils/helpers'
 
@@ -107,7 +107,7 @@ export function SpeechLanguageSelect({ id }: { id?: string }) {
       value={settings.speechLanguage}
       onChange={(e) => update({ speechLanguage: e.target.value })}
     >
-      {SPEECH_LANGUAGES.map((lang) => (
+      {SPEECH_RECOGNITION_LANGUAGES.map((lang) => (
         <option key={lang.bcp47} value={lang.bcp47}>
           {lang.label}
         </option>

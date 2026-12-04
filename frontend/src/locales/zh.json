@@ -120,23 +120,11 @@
     "talk-together": {
       "name": "TalkTogether",
       "description": "参与每一次对话。",
-      "setupTitle": "新对话",
-      "title": "对话标题（可选）",
-      "titlePlaceholder": "例如：家庭晚餐",
-      "type": "对话类型",
-      "types": {
-        "family": "家庭聚会",
-        "casual": "闲聊",
-        "meeting": "会议",
-        "classroom": "课堂",
-        "other": "其他"
-      },
       "recognitionLanguage": "识别语言",
-      "keywords": "要突出显示的姓名和关键词",
-      "keywordsPlaceholder": "例如：小明、约会",
-      "keywordsHint": "用逗号分隔。提及时会在记录中突出显示。",
       "consentReminder": "请告知所有人本对话正在转写。只有在您按下开始后麦克风才会启动。",
       "recognitionUnsupported": "此浏览器不支持实时语音识别。建议使用 Chrome 或 Edge。",
+      "recognitionError": "无法启动语音识别。请检查网络连接和麦克风权限，或尝试使用 Chrome 或 Edge。浏览器错误：",
+      "recognitionDenied": "麦克风访问被阻止。请在浏览器设置中允许此网站使用麦克风，然后重试。",
       "start": "开始对话",
       "pause": "暂停",
       "resume": "继续",
@@ -159,6 +147,7 @@
       "typeResponse": "您的回复",
       "responsePlaceholder": "输入您想说的话…",
       "speakAndSend": "朗读并发送",
+      "speaking": "正在朗读…",
       "addToTranscript": "添加到记录",
       "catchMeUp": "帮我补上",
       "catchMeUpOptions": {
@@ -198,7 +187,10 @@
       "copyTranscript": "复制记录",
       "newConversation": "新对话",
       "transcriptReview": "记录",
-      "privacyNote": "语音在您的浏览器中转写，只有当您请求摘要或提问时才会发送到 AI 服务。除非您选择保存，否则不会保存任何内容。"
+      "privacyNote": "语音在您的浏览器中转写，只有当您请求摘要或提问时才会发送到 AI 服务。除非您选择保存，否则不会保存任何内容。",
+      "languageAfterStart": "对话期间您可以随时更改识别语言。",
+      "mixLanguage": "混合（所有语言）",
+      "mixHint": "识别在英语、马来语、普通话和粤语之间轮换，可捕捉混合语言的对话。"
     },
     "sign-bridge": {
       "name": "SignBridge",
