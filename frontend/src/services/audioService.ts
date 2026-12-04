@@ -53,8 +53,13 @@ const audioService = {
    * Request microphone access. Resolves with the stream, or rejects with an
    * Error whose message is already user-friendly. If a stream is already
    * active it is reused.
+   *
+   * @param opts.speechMode — when true, request speech-call processing
+   *   (echo cancellation + noise suppression) so TTS output is not captured
+   *   back into speech recognition. Environmental listening (HearHome)
+   *   defaults to raw audio.
    */
-  async acquire(): Promise<MediaStream> {
+  async acquire(opts: { speechMode?: boolean } = {}): Promise<MediaStream> {
     if (this.stream && this.stream.getAudioTracks().some((t) => t.readyState === 'live')) {
       return this.stream
     }
@@ -64,15 +69,14 @@ const audioService = {
     }
     this.setState('requesting')
     try {
-      // No echoCancellation / noiseSuppression / autoGainControl: those are
-      // speech-call optimisations that suppress exactly the environmental
-      // sounds (doorbells, alarms, knocks, water) HearHome must detect.
+      // Environmental listening needs raw audio: echoCancellation /
+      // noiseSuppression / autoGainControl suppress exactly the sounds
+      // (doorbells, alarms, knocks, water) HearHome must detect. Speech
+      // recognition opts IN to processing to avoid feedback loops.
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-        },
+        audio: opts.speechMode
+          ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          : { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       })
       this.stream = stream
       this.setupAnalyser(stream)

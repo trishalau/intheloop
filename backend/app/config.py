@@ -2,6 +2,11 @@
 
 import os
 
+from dotenv import load_dotenv
+
+# Load backend/.env when present (never committed; see .env.example).
+load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
+
 BASE_DIR = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
 
 

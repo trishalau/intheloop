@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 1 | Project foundation & application architecture | ✅ complete |
 | 2 | HearHome sound recognition + SignBridge ASL revision | ✅ complete |
-| 3 | TalkTogether + SpeakForMe | planned |
+| 3 | TalkTogether + SpeakForMe | ✅ complete |
 | 4 | SignBridge ASL dictation via external provider | planned |
 | 5 | VoiceBridge, ClearVisit & QueueSense | planned |
 | 6 | Platform integration, accessibility refinement, deployment | planned |
@@ -55,6 +55,33 @@ Deferred by design: all AI features, accounts, remote DB wiring.
 5. SpeakForMe: spoken-response transcription area, phrase translation.
 6. Tests: mocked Web Speech events; Gemini contract tests with recorded
    fixtures (no live key in CI).
+
+## Phase 3 — TalkTogether + SpeakForMe (complete)
+
+**Delivered:**
+- Shared speech recognition engine (Web Speech API; interim/final
+  segments, auto-recovery, pause/resume, language switching, honest
+  unsupported state) + `useSpeechRecognition` hook.
+- TalkTogether: session setup (title/type/keywords/consent), live
+  caption view with auto-scroll + new-caption indicator, keyword and
+  date highlighting, question markers, typed participation with TTS
+  (echo-loop prevention), Catch Me Up (1/5/10 min + full), grounded
+  Q&A with suggested questions, session completion with export/copy.
+- SpeakForMe: Speak-a-Message (TTS, writing help, full-screen cards),
+  Two-Way Conversation mode, Quick Phrases (6 preset categories +
+  personal library with search/favourites/editing, EN/MS/ZH).
+- Backend: `/api/conversations/{summarise,catch-up,ask}`, `/api/translate`,
+  `/api/communication/rewrite` with strict validation, prompt-injection
+  guards, JSON schema validation, honest 503s.
+- 121 tests passing (69 backend, 52 frontend); docs:
+  speech_recognition.md, talktogether.md, speakforme.md.
+- Notable fix: `python-dotenv` was never wired (Phase 1 oversight) —
+  `.env` is now loaded by config.
+
+**Deferred:** speaker diarisation (Web Speech API cannot provide it);
+continuous AI topic detection; translation display modes in
+TalkTogether (backend endpoint ready, UI in Phase 5 with VoiceBridge);
+Whisper fallback (Phase 5).
 
 ## Phase 4 — SignBridge
 

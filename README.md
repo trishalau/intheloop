@@ -34,9 +34,9 @@ Existing tools are fragmented, technical and rarely multilingual. InTheLoop brin
 | Module | Purpose | Phase |
 | --- | --- | --- |
 | **HearHome** | Environmental sound awareness — make sounds around you visible | 2 |
-| **TalkTogether** | Inclusive conversations with live captions and AI summaries | 3 |
+| **TalkTogether** | Inclusive conversations with live captions and AI summaries | 3 ✅ |
 | **SignBridge** | ASL dictation — sign naturally and turn your signing into written messages | 4 |
-| **SpeakForMe** | Two-way communication: type-to-speech with quick phrases | 1 |
+| **SpeakForMe** | Two-way communication: type-to-speech with quick phrases | 3 ✅ |
 | **VoiceBridge** | Understand voice messages: transcription, translation, summaries | 5 |
 | **ClearVisit** | Navigate appointments with accessible communication | 5 |
 | **QueueSense** | Follow spoken queue numbers and public announcements | 5 |
@@ -106,7 +106,7 @@ python run.py               # backend  → http://localhost:8000
 | `APP_ENV` | backend | `development` / `test` / `production` |
 | `PORT` | backend | Listen port (default 8000) |
 | `SECRET_KEY` | backend | Set a random value in production |
-| `GEMINI_API_KEY` | backend | Optional — enables Gemini features |
+| `GEMINI_API_KEY` | backend | Enables AI features: Catch Me Up, Q&A, translation, writing help |
 | `GEMINI_MODEL` | backend | Defaults to `gemini-2.0-flash` |
 | `FRONTEND_URL` | backend | Allowed CORS origin |
 | `SUPABASE_*` | backend | Unused so far; backend starts without them |
@@ -122,13 +122,15 @@ Phases 1–2 run fully without a remote database (guest mode, local storage only
 2. Run `database/migrations/001_initial_schema.sql`, then `002_rls_policies.sql` in the SQL editor.
 3. Fill `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `backend/.env`.
 
-## Current implementation status (Phase 2)
+## Current implementation status (Phase 3)
 
 **Working today:**
 
 - Responsive dashboard, desktop sidebar + mobile bottom nav, all seven module pages.
 - Functional accessibility settings (text size, high contrast, reduced motion) applied app-wide and persisted.
 - Full internationalisation: English, Bahasa Melayu, Mandarin.
+- **TalkTogether — live conversation accessibility:** real-time captions in English, Bahasa Melayu and Mandarin (Web Speech API), timestamped transcripts, keyword/name highlighting, question and date detection, typed responses spoken aloud, Catch Me Up summaries and grounded Q&A via Gemini (needs `GEMINI_API_KEY`), transcript export.
+- **SpeakForMe — three communication modes:** Speak a Message (TTS + writing help + full-screen cards), Two-Way Conversation (typed messages spoken, verbal replies transcribed live on one device), Quick Phrases (6 preset categories + personal phrase library with search, favourites, editing — EN/MS/ZH).
 - **HearHome — real environmental sound recognition:** live microphone → 1-second chunks → backend YAMNet inference → 15 sound categories (doorbell, knocking, phone, alarm, dog, cat, water, speech…) → accessible visual notifications with vibration, sound history, and per-category enable/disable preferences. Confidence filtering, temporal smoothing and duplicate suppression included.
 - **SignBridge — ASL dictation (revised):** camera preview with framing guidance, message composition with edit / remove-last / copy / speak / share, and a typed fallback. An ASL provider abstraction is prepared for Phase 4 (video calling removed from scope).
 - Browser text-to-speech, preset phrases with copy + speak, full-screen display (SpeakForMe, dashboard).
@@ -136,14 +138,16 @@ Phases 1–2 run fully without a remote database (guest mode, local storage only
 - Appointment notes/questions with local persistence (ClearVisit).
 - Local activity history — genuine completed actions only.
 - Flask backend: health/config/capabilities endpoints, `POST /api/audio/classify` (real YAMNet inference, in-memory WebM/opus decoding via PyAV), honest 501s for future routes, Gemini service foundation.
-- 31 frontend tests and 42 backend tests, all passing; production build succeeds.
+- 52 frontend tests and 69 backend tests, all passing; production build succeeds.
 
-**Not yet implemented (clearly labelled in the UI):** live transcription, AI summaries, ASL recognition (Phase 4 — provider researched, see docs/asl_provider_research.md), voice message processing, queue matching.
+**Not yet implemented (clearly labelled in the UI):** ASL recognition (Phase 4 — provider researched, see docs/asl_provider_research.md), voice message processing, queue matching. AI features (summaries, Q&A, writing help) need a `GEMINI_API_KEY` in `backend/.env` — everything else works without it.
 
 ## Known limitations
 
 - Guest mode only: no accounts; all data stays in browser localStorage.
-- Speech recognition (Web Speech API) is Chrome/Edge-only and not yet wired up.
+- Live speech recognition is Chrome/Edge (Safari partial, Firefox unsupported) — typed fallback everywhere. Firefox users get typed-only communication.
+- No speaker diarisation: captions are unlabelled (documented in the UI); only the user's typed messages are labelled.
+- Mixed-language (code-switching) recognition in one session is not supported by the Web Speech API — switch languages per session.
 - YAMNet confidence thresholds are starting points — tune with real household sounds.
 - Browser background listening for HearHome is throttled on mobile; the UI reflects the interrupted state.
 - ASL recognition is not connected until Phase 4; Sensifai latency is unverified (see docs/asl_provider_research.md).
@@ -152,7 +156,8 @@ Phases 1–2 run fully without a remote database (guest mode, local storage only
 ## Development roadmap
 
 1. **Phase 1 — Project foundation and architecture** ✅
-2. **Phase 2 — HearHome environmental sound recognition + SignBridge ASL revision** ✅ (current)
+2. **Phase 2 — HearHome environmental sound recognition + SignBridge ASL revision** ✅
+3. **Phase 3 — TalkTogether and SpeakForMe** ✅ (current)
 3. **Phase 3 — TalkTogether and SpeakForMe** (live captions, AI summaries, TTS polish)
 4. **Phase 4 — SignBridge** (conversational ASL recognition via an external provider — see docs/asl_provider_research.md)
 5. **Phase 5 — VoiceBridge, ClearVisit and QueueSense**

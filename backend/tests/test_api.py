@@ -63,9 +63,6 @@ class TestFutureRoutes:
 
     POST_ROUTES = [
         "/api/speech/transcribe",
-        "/api/conversations/summarise",
-        "/api/conversations/catch-up",
-        "/api/conversations/ask",
         "/api/voice-messages/process",
         "/api/appointments/summarise",
         "/api/queue/match",

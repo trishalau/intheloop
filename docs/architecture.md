@@ -1,10 +1,11 @@
 # InTheLoop — Architecture
 
-Status: **Phase 2 complete.** This document records the architecture, the
-technical feasibility findings for the flagship modules, and the known
-risks feeding into later phases. Phase 2 added real YAMNet sound
-classification (HearHome) and revised SignBridge from BIM video calling
-to ASL-to-text dictation.
+Status: **Phase 3 complete.** This document records the architecture,
+feasibility findings and known risks. Phase 2 added real YAMNet sound
+classification (HearHome) and the SignBridge ASL revision. Phase 3
+added the shared speech recognition engine, TalkTogether (live
+captions + Gemini Catch Me Up/Q&A) and the SpeakForMe three-mode
+communication experience.
 
 ## 1. System overview
 
@@ -58,7 +59,7 @@ dashboard, Tools and Activity all read from it — no duplicated module data.
 | `notificationService.ts` | **functional** | banner/full-screen alerts, vibration, history |
 | `activityService.ts` | **functional** | local, genuine-completed-actions-only records |
 | `storageService.ts` | **functional** | namespaced localStorage with failure guards |
-| `speechRecognitionService.ts` | stub | typed interface + browser support detection |
+| `speechRecognitionService.ts` | **functional** | Web Speech API engine: interim/final segments, auto-recovery, pause/resume, language switching |
 | `soundRecognitionService.ts` | **functional** | chunked capture, smoothing, cooldowns, events |
 | `signRecognitionService.ts` | provider abstraction | ASL provider interface, Phase 4 integration |
 | `aiService.ts` | probe only | reads backend `/api/capabilities` |
@@ -123,32 +124,28 @@ AudioSet classes.
   occasionally confuses similar sounds (knock vs speech) — we will require
   2-of-3 consecutive positives before notifying.
 
-### 5.2 TalkTogether (live captions)
+### 5.2 TalkTogether — implemented (Phase 3)
 
-**Engine options:** browser Web Speech API vs server-side Whisper.
+**Decision: browser Web Speech API as the primary provider.**
 
-- ✅ **Language support:** Whisper `small`/`medium` cover English, Malay and
-  Mandarin (ms is in Whisper's 99-language list; zh covered by both `zh` and
-  `yue`). Web Speech API covers all three but only in Chrome/Edge and with
-  cloud processing quirks.
-- ⚠️ **Browser compatibility:** Web Speech API is missing in Firefox and
-  Safari (Safari 14.1+ has it behind a flag historically unstable). Decision:
-  **Web Speech API as the primary live-caption path where supported
-  (Chrome/Edge), Whisper-on-server as the fallback** for other browsers and
-  long-form reliability.
-- ⚠️ **Code-switching (EN ⇄ MS ⇄ ZH):** real Malaysian conversations mix
-  languages mid-sentence. Web Speech API handles one language per session.
-  Whisper auto-detects language per segment — a genuine advantage for our
-  audience. Plan: default to Whisper fallback when code-switching is expected.
-- ✅ **Latency:** interim Web Speech results appear in <300 ms — good for
-  live captions. Whisper `small` on CPU is ~1–2 s per 5 s chunk — usable for
-  the "conversation with summaries" use case, and we will display interim
-  partial results while a chunk processes.
-- ✅ **Mic capture:** verified in Phase 1 — `audioService` already produces a
-  working analyser + stream; `MediaRecorder` chunks will reuse it.
-- Gemini (Phase 3) handles Catch-Me-Up summaries, topic detection, important
-  info extraction and Q&A over the transcript, all via the existing
-  `gemini_service`.
+- ✅ Language support verified for `en-MY`, `en-US`, `ms-MY`, `zh-CN`.
+- ✅ Interim results arrive in well under 300 ms — excellent for live captions.
+- ✅ No credentials, no backend hosting, no per-minute cost.
+- ⚠️ Browser support: Chrome/Edge full; Safari partial; **Firefox none**
+  — the service reports unsupported honestly and the UI falls back to
+  typed communication.
+- ⚠️ **Code-switching limitation (documented, not solved):** the Web Speech
+  API recognises one language per session; EN⇄MS⇄ZH mid-sentence mixing
+  requires manual language switching. Whisper server-side remains the
+  Phase 5 fallback (auto language detection per segment) for VoiceBridge.
+- ⚠️ No speaker diarisation (Web Speech API cannot distinguish speakers) —
+  captions are unlabelled; user-typed messages show "You". Documented in UI.
+- ✅ Gemini Catch Me Up / Q&A implemented with strict grounding rules,
+  JSON schema validation, prompt-injection guards and honest 503s when
+  unconfigured. Detailed behaviour: `docs/talktogether.md`.
+- ⚠️ **Blocker (environmental):** the development machine's Gemini API key
+  is empty — AI features are fully implemented but report "needs
+  GEMINI_API_KEY" until one is added to `backend/.env`.
 
 ### 5.3 SignBridge (ASL dictation — REVISED Phase 2)
 
@@ -203,3 +200,12 @@ SignBridge is now an ASL dictation and message composition assistant
 - **Phase 2:** SignBridge revised to ASL dictation; video calling code
   removed; ASL provider abstraction prepared with Sensifai as Phase 4
   primary.
+- **Phase 3:** Web Speech API as the speech provider (no backend hosting,
+  live interim results); browser-processing flags are per-mode — echo
+  cancellation ON for speech (feedback-loop prevention), OFF for
+  environmental sound (HearHome).
+- **Phase 3:** all Gemini conversation prompts treat transcripts as
+  untrusted data, return strict JSON validated server-side, and
+  distinguish confirmed decisions from proposals.
+- **Phase 3:** `python-dotenv` finally wired into config (Phase 1
+  oversight — `.env` was never loaded).

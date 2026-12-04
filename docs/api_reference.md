@@ -137,6 +137,54 @@ of correctness. `GET /api/capabilities` now includes a
 
 ---
 
+## Implemented (Phase 3) — conversation AI
+
+All routes validate input strictly (segment structure, language codes,
+question/message length, array sizes) and return the standard envelopes.
+When Gemini is not configured (`GEMINI_API_KEY` empty), every route
+returns an honest **503 `AI_UNAVAILABLE`** — never fabricated content.
+
+### `POST /api/conversations/summarise`
+
+Body: `{ segments: TranscriptSegment[], outputLanguage?: "en"|"ms"|"zh" }`
+→ `{ data: { summary: SummarySchema } }`
+
+Structured summary: topic, overview, key_points, decisions,
+proposed_plans, important_dates, questions_for_user, action_items,
+unresolved_questions, source_segment_ids. Prompts enforce: transcript
+only, no invention, decisions ≠ proposals, `{insufficient: true}` when
+content is too thin.
+
+### `POST /api/conversations/catch-up`
+
+Body: `{ segments, sinceMs?: number, outputLanguage? }` — `sinceMs`
+filters to segments at/after that session-relative timestamp, so only
+the requested range is sent to Gemini.
+
+### `POST /api/conversations/ask`
+
+Body: `{ segments, question (≤500 chars), outputLanguage? }`
+→ `{ data: { answer: { answer, found, supporting_excerpts[] } } }`
+
+Answers are grounded in the transcript; `found: false` + "The
+conversation does not mention this." when the answer isn't present.
+
+### `POST /api/translate`
+
+Body: `{ texts: string[] (≤50), outputLanguage }`
+→ `{ data: { translations: string[] } }` (batch; originals preserved).
+
+### `POST /api/communication/rewrite`
+
+Body: `{ message (≤1000 chars), mode: "improve"|"clearer"|"polite"|"shorten" }`
+→ `{ data: { message } }` (SpeakForMe writing help).
+
+**Shared limits:** ≤500 segments per request, ≤2000 chars per segment.
+**Errors:** 400 validation, 502 `AI_INVALID_RESPONSE`/`AI_REQUEST_FAILED`,
+503 `AI_UNAVAILABLE`.
+
+---
+
 ## Prepared stubs (return 501 until their phase)
 
 | Endpoint | Method | Feature | Phase |
@@ -172,5 +220,5 @@ of correctness. `GET /api/capabilities` now includes a
 ```bash
 cd backend
 source .venv/bin/activate
-python -m pytest tests/ -v      # 41 tests incl. real YAMNet inference
+python -m pytest tests/ -v      # 69 tests incl. YAMNet inference + conversation AI routes
 ```
