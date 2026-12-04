@@ -112,12 +112,8 @@
       "privacyNote": "Your microphone audio is sent to the intheloop. service to recognise sounds, and is never recorded or stored. Stop listening at any time.",
       "groups": {
         "door": "Door and visitors",
-        "devices": "Phones and devices",
-        "household": "Household sounds",
-        "people": "People",
-        "animals": "Animals",
-        "outdoor": "Outdoor sounds",
-        "entertainment": "Entertainment"
+        "phonesAppliances": "Phones and appliances",
+        "people": "People"
       },
       "consent": "HearHome is an everyday awareness assistant, not an emergency alarm."
     },

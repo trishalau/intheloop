@@ -27,12 +27,8 @@ import type { PipelineStatus } from '@/services/soundRecognitionService'
 // Categories in display order with grouping.
 const CATEGORY_GROUPS: { key: string; categories: string[] }[] = [
   { key: 'door', categories: ['doorbell', 'knock'] },
-  { key: 'devices', categories: ['phone', 'alarm', 'microwave'] },
-  { key: 'household', categories: ['appliance', 'water'] },
-  { key: 'people', categories: ['speech', 'laughter', 'baby_crying'] },
-  { key: 'animals', categories: ['dog', 'cat'] },
-  { key: 'outdoor', categories: ['vehicle_horn', 'rain'] },
-  { key: 'entertainment', categories: ['music'] },
+  { key: 'phonesAppliances', categories: ['phone', 'alarm'] },
+  { key: 'people', categories: ['speech'] },
 ]
 
 const STATUS_LABEL_KEYS: Record<PipelineStatus, { key: string; tone: 'on' | 'off' | 'error' }> = {

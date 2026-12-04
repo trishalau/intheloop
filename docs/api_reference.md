@@ -102,7 +102,7 @@ Real YAMNet environmental sound classification (HearHome).
 
 **Request:** `multipart/form-data` with:
 - `file` — audio chunk (WebM/opus from MediaRecorder, or WAV/MP3/M4A/OGG; ≤20 MB)
-- `min_score` (optional, form field) — confidence threshold override, 0–1, default 0.20
+- `min_score` (optional, form field) — confidence threshold override, 0–1, default 0.20; doorbell and knock use peak-frame thresholds of 0.12 unless overridden
 
 **Response:**
 

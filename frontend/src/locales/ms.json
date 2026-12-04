@@ -112,12 +112,8 @@
       "privacyNote": "Audio mikrofon anda dihantar ke perkhidmatan intheloop. untuk mengecam bunyi, dan tidak pernah dirakam atau disimpan. Henti mendengar pada bila-bila masa.",
       "groups": {
         "door": "Pintu dan pelawat",
-        "devices": "Telefon dan peranti",
-        "household": "Bunyi rumah",
-        "people": "Orang",
-        "animals": "Haiwan",
-        "outdoor": "Bunyi luar",
-        "entertainment": "Hiburan"
+        "phonesAppliances": "Telefon dan peralatan rumah",
+        "people": "Orang"
       },
       "consent": "HearHome merupakan pembantu kesedaran harian, bukan pengganti penggera kecemasan."
     },

@@ -55,8 +55,8 @@ microphone (MediaRecorder, 1 s webm/opus chunks)
   → decode (stdlib WAV / librosa+ffmpeg WebM) → mono 16 kHz float32
   → YAMNet inference (loaded once per process)
   → label → category aggregation (max label score per category)
-  → confidence filter (min_score = 0.20)
-  → client: 2-chunk moving average ≥ 0.35 to confirm
+  → confidence filter (default min_score = 0.20; doorbell/knock use peak-frame score ≥ 0.12)
+  → client: 2-chunk moving average ≥ 0.35 to confirm (doorbell/knock: 1 chunk ≥ 0.12)
   → per-category cooldown (duplicate suppression)
   → visual notification + history + activity record
 ```
@@ -69,8 +69,8 @@ verified present in the class map — see tests):
 
 | Category | Example YAMNet labels |
 | --- | --- |
-| Doorbell | Doorbell |
-| Door knocking | Knock |
+| Doorbell | Doorbell, short multi-note chime pattern |
+| Door knocking | Knock, Door |
 | Phone ringing | Telephone, Telephone bell ringing, Ringtone, Dial tone, Busy signal |
 | Alarm or timer | Alarm, Alarm clock, Buzzer, Smoke detector, Fire alarm, Siren |
 | Microwave | Microwave oven, Buzz |
@@ -92,11 +92,15 @@ a finished-cooking beep — only that microwave-related sounds were detected.
 ## Confidence filtering approach
 
 - Backend `min_score` = 0.20 on the clip-mean score before a category is
-  returned as a candidate (configurable per request, clamped 0–1).
-- Client confirmation: moving average over 2 consecutive chunks ≥ 0.35 —
-  a category must persist to fire an event (temporal smoothing tuned so a
-  single spurious chunk cannot trigger a notification, but brief sounds
-  like knocks (≥2 s of evidence in practice) still register).
+  returned as a candidate (configurable per request, clamped 0–1). Doorbell
+  and knock use peak YAMNet frame scores at a default threshold of 0.12 so
+  brief sounds are not diluted by the full clip. A short sequence of two or
+  three steady, distinct chime notes can map generic beep, alarm or music
+  predictions to doorbell; repeated same-pitch alarm beeps do not match.
+- Client confirmation: most categories need a moving average over 2
+  consecutive chunks ≥ 0.35. Doorbell and knock use a single candidate
+  chunk ≥ 0.12 because the sound may end before the next 1 s chunk; the 4 s
+  category cooldown suppresses immediate repeats.
 - Scores are reported as "model scores", never as probabilities of
   correctness.
 
@@ -147,7 +151,7 @@ physical sound source (documented in the completion report).
   mitigate but do not eliminate this.
 - Synthesized tones score "Telephone/Alarm" rather than real recorded
   doorbells; real-world accuracy depends on the actual acoustic profile —
-  the threshold constants (0.20 / 0.35) are starting points, documented
+  the threshold constants (0.12 / 0.20 / 0.35) are starting points, documented
   for tuning.
 - Browser background-tab throttling can pause `MediaRecorder` chunks on
   mobile; the UI reflects the interrupted state (Wake Lock planned Phase 6).

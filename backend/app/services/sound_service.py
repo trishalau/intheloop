@@ -25,9 +25,81 @@ TARGET_SAMPLE_RATE = 16_000
 # is one 0.96 s window + hop; longer clips still work but cost more).
 MAX_AUDIO_SECONDS = 10.0
 
-# Top-level inference score threshold: below this, we report "uncertain"
-# rather than a category. Tuned on the Phase 2 test corpus.
+# Default inference score threshold: below this, we report "uncertain"
+# rather than a category. Knock has a separate transient-aware threshold below.
 DEFAULT_MIN_SCORE = 0.20
+# Short door sounds may occupy only part of one YAMNet frame, so use peak
+# frame scores and lower category-specific thresholds.
+CATEGORY_MIN_SCORES = {"knock": 0.12, "doorbell": 0.12}
+
+
+def _looks_like_chime(waveform, sample_rate: int) -> bool:
+    """Recognize a short sequence of distinct, steady chime notes.
+
+    YAMNet often calls doorbell chimes generic beeps, alarms or music. This
+    lightweight signal check looks for two or three adjacent tonal notes;
+    repeated same-pitch beeps are left to the alarm classifier.
+    """
+    import numpy as np
+
+    frame_size = max(128, int(sample_rate * 0.04))
+    hop_size = max(64, int(sample_rate * 0.02))
+    if len(waveform) < frame_size * 6:
+        return False
+
+    starts = np.arange(0, len(waveform) - frame_size + 1, hop_size)
+    frames = np.stack([waveform[start : start + frame_size] for start in starts])
+    rms = np.sqrt(np.mean(frames * frames, axis=1))
+    max_rms = float(np.max(rms))
+    if max_rms < 0.005:
+        return False
+
+    window = np.hanning(frame_size).astype(np.float32)
+    spectrum = np.abs(np.fft.rfft(frames * window, axis=1))
+    frequencies = np.fft.rfftfreq(frame_size, 1.0 / sample_rate)
+    band = (frequencies >= 350) & (frequencies <= 3000)
+    band_spectrum = spectrum[:, band]
+    band_frequencies = frequencies[band]
+    peak_indices = np.argmax(band_spectrum, axis=1)
+    peak_power = band_spectrum[np.arange(len(starts)), peak_indices]
+    total_power = np.sum(band_spectrum, axis=1) + 1e-8
+    dominant_hz = band_frequencies[peak_indices]
+    tonal_ratio = peak_power / total_power
+
+    active = (rms >= max(0.003, max_rms * 0.12)) & (tonal_ratio >= 0.24)
+    note_runs: list[list[float]] = []
+    current: list[float] = []
+    last_index: int | None = None
+    for index, frequency in enumerate(dominant_hz):
+        if not active[index]:
+            if current:
+                note_runs.append(current)
+                current = []
+            last_index = None
+            continue
+
+        if current and last_index == index - 1:
+            median = float(np.median(current))
+            if abs(float(frequency) / median - 1.0) <= 0.12:
+                current.append(float(frequency))
+            else:
+                note_runs.append(current)
+                current = [float(frequency)]
+        else:
+            if current:
+                note_runs.append(current)
+            current = [float(frequency)]
+        last_index = index
+
+    if current:
+        note_runs.append(current)
+    notes = [float(np.median(run)) for run in note_runs if len(run) >= 5]
+    if not 2 <= len(notes) <= 3:
+        return False
+
+    # At least two distinct pitches must be present; same-note alarm pulses
+    # do not qualify as a doorbell chime.
+    return any(abs(notes[i] / notes[i - 1] - 1.0) >= 0.12 for i in range(1, len(notes)))
 
 # ---------------------------------------------------------------------------
 # Category mapping: user-friendly categories built from official YAMNet
@@ -37,7 +109,7 @@ DEFAULT_MIN_SCORE = 0.20
 CATEGORY_LABELS: dict[str, list[str]] = {
     # Door and visitors
     "doorbell": ["Doorbell"],
-    "knock": ["Knock"],
+    "knock": ["Knock", "Door"],
     # Phones and devices
     "phone": ["Telephone", "Telephone bell ringing", "Ringtone", "Telephone dialing, DTMF", "Dial tone", "Busy signal"],
     "alarm": [
@@ -205,7 +277,7 @@ class SoundClassificationService:
 
     # -- inference ---------------------------------------------------------
 
-    def classify(self, waveform, sample_rate: int, min_score: float = DEFAULT_MIN_SCORE) -> dict:
+    def classify(self, waveform, sample_rate: int, min_score: float | None = None) -> dict:
         """
         Run YAMNet on a mono float32 waveform at `sample_rate`.
         Returns a structured result dict; never raises for model-level
@@ -236,27 +308,63 @@ class SoundClassificationService:
         scores, _embeddings, _spectrogram = self._model(waveform)
         inference_ms = (time.perf_counter() - started) * 1000.0
 
-        # Average scores across frames for clip-level prediction.
-        mean_scores = np.mean(scores.numpy(), axis=0)
+        # Mean scores work well for sustained sounds. A short knock can be
+        # diluted across the clip, so use its strongest frame instead.
+        frame_scores = scores.numpy()
+        mean_scores = np.mean(frame_scores, axis=0)
+        peak_scores = np.max(frame_scores, axis=0)
 
         # Aggregate model labels into categories (max label score wins).
         category_scores: dict[str, float] = {}
-        top_labels: list[tuple[float, str]] = []
-        order = np.argsort(mean_scores)[::-1]
-        for idx in order[:40]:
-            label = self._class_names[int(idx)]
-            score = float(mean_scores[int(idx)])
-            top_labels.append((score, label))
+        for idx, label in enumerate(self._class_names):
             category = self._label_to_category.get(label)
             if category is not None:
+                scores_for_label = peak_scores if category in ("knock", "doorbell") else mean_scores
+                score = float(scores_for_label[idx])
                 if score > category_scores.get(category, 0.0):
                     category_scores[category] = score
 
+        if _looks_like_chime(waveform, TARGET_SAMPLE_RATE):
+            chime_labels = {
+                "Doorbell",
+                "Chime",
+                "Beep, bleep",
+                "Sound effect",
+                "Alarm",
+                "Alarm clock",
+                "Music",
+                "Musical instrument",
+            }
+            chime_evidence = max(
+                (
+                    float(peak_scores[idx])
+                    for idx, label in enumerate(self._class_names)
+                    if label in chime_labels
+                ),
+                default=0.0,
+            )
+            if chime_evidence >= CATEGORY_MIN_SCORES["doorbell"]:
+                category_scores["doorbell"] = max(category_scores.get("doorbell", 0.0), chime_evidence)
+                # A short, multi-note chime is a better match than generic
+                # alarm/music classes returned for the same clip.
+                category_scores.pop("alarm", None)
+                category_scores.pop("music", None)
+
+        order = np.argsort(mean_scores)[::-1]
+        top_labels = [
+            (float(mean_scores[int(idx)]), self._class_names[int(idx)])
+            for idx in order[:5]
+        ]
         ranked_categories = sorted(category_scores.items(), key=lambda kv: kv[1], reverse=True)
+        resolved_min_score = DEFAULT_MIN_SCORE if min_score is None else min_score
         detected = [
             {"category": cat, "score": round(score, 4), "hint": CATEGORY_HINTS.get(cat, "")}
             for cat, score in ranked_categories
-            if score >= min_score
+            if score >= (
+                CATEGORY_MIN_SCORES.get(cat, resolved_min_score)
+                if min_score is None
+                else resolved_min_score
+            )
         ]
 
         return {
@@ -267,7 +375,7 @@ class SoundClassificationService:
             "samples": int(len(waveform)),
             "detected": detected,
             "top_labels": [{"label": label, "score": round(score, 4)} for score, label in top_labels[:5]],
-            "min_score": min_score,
+            "min_score": resolved_min_score,
         }
 
     def status(self) -> dict:

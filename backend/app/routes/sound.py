@@ -71,13 +71,11 @@ def classify_audio():
     return ok(result)
 
 
-def _parse_min_score() -> float:
+def _parse_min_score() -> float | None:
     """Optional per-request threshold override (clamped to 0..1)."""
     raw = request.form.get("min_score")
     if raw is None:
-        from app.services.sound_service import DEFAULT_MIN_SCORE
-
-        return DEFAULT_MIN_SCORE
+        return None
     try:
         return max(0.0, min(1.0, float(raw)))
     except ValueError:

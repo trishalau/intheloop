@@ -61,13 +61,19 @@ export type PipelineStatus =
 /** Chunk length sent to the backend. 1 s captures a full YAMNet window. */
 const CHUNK_MS = 1000
 /**
- * Temporal smoothing: category must win N consecutive chunks
- * (moving-average score ≥ threshold) before an event fires.
- * N=2 balances stability vs not missing brief knocks.
+ * Temporal smoothing: most categories must win N consecutive chunks
+ * (moving-average score ≥ threshold) before an event fires. Brief knocks
+ * use CATEGORY_CONFIRMATION below because they may fit in only one chunk.
  */
 const CONFIRM_WINDOW = 2
 /** Moving-average threshold for confirmation. */
 const CONFIRM_THRESHOLD = 0.35
+/** Brief knocks may only appear in one 1 s chunk, so confirm them at the
+ * backend's candidate threshold instead of requiring a second chunk. */
+const CATEGORY_CONFIRMATION: Record<string, { window: number; threshold: number }> = {
+  doorbell: { window: 1, threshold: 0.12 },
+  knock: { window: 1, threshold: 0.12 },
+}
 /**
  * Duplicate suppression: per-category cooldown after an event.
  * Speech/music get longer cooldowns (continuous sounds); discrete
@@ -84,8 +90,8 @@ const CATEGORY_COOLDOWN_MS: Record<string, number> = {
 }
 /** Frontend mirror of the backend category map for label attribution. */
 const CATEGORY_HINT_LABELS = new Map<string, string[]>([
-  ['doorbell', ['Doorbell']],
-  ['knock', ['Knock']],
+  ['doorbell', ['Doorbell', 'Chime', 'Beep, bleep', 'Sound effect']],
+  ['knock', ['Knock', 'Door']],
   ['phone', ['Telephone', 'Telephone bell ringing', 'Ringtone', 'Telephone dialing, DTMF', 'Dial tone', 'Busy signal']],
   ['alarm', ['Alarm', 'Alarm clock', 'Buzzer', 'Smoke detector, smoke alarm', 'Fire alarm', 'Car alarm', 'Siren', 'Civil defense siren']],
   ['microwave', ['Microwave oven', 'Buzz']],
@@ -374,9 +380,13 @@ const soundRecognitionService = {
 
     // Confirmation + cooldown filtering.
     for (const [category, window] of this.movingScores) {
-      if (window.length < CONFIRM_WINDOW) continue
+      const confirmation = CATEGORY_CONFIRMATION[category] ?? {
+        window: CONFIRM_WINDOW,
+        threshold: CONFIRM_THRESHOLD,
+      }
+      if (window.length < confirmation.window) continue
       const avg = window.reduce((a, b) => a + b, 0) / window.length
-      if (avg < CONFIRM_THRESHOLD) continue
+      if (avg < confirmation.threshold) continue
 
       const last = this.lastEventAt.get(category) ?? 0
       const cooldown = CATEGORY_COOLDOWN_MS[category] ?? DEFAULT_COOLDOWN_MS

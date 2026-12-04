@@ -113,7 +113,10 @@ class TestRealInference:
         assert max(scores) > 0.1
 
     def test_alarm_beeps_score_alarm_or_phone(self, service, fixtures):
+        from app.services.sound_service import _looks_like_chime
+
         wav, sr = load_wav(f"{fixtures}/alarm_beeps.wav")
+        assert not _looks_like_chime(wav[:sr], sr)
         result = service.classify(wav, sr)
         labels = [t["label"] for t in result["top_labels"]]
         print(f"alarm_beeps top labels: {labels}")
@@ -121,14 +124,14 @@ class TestRealInference:
         assert any(label in alarm_family for label in labels), f"unexpected labels: {labels}"
 
     def test_doorbell_two_tone_is_classified(self, service, fixtures):
-        """Two-tone chime: we mainly assert real inference runs and returns
-        structured output. Chime→Doorbell depends on timbre; record actual."""
+        """Two-tone chime should map to doorbell even if YAMNet calls it a beep."""
         wav, sr = load_wav(f"{fixtures}/doorbell_two_tone.wav")
         result = service.classify(wav, sr)
         assert result["model"] == "yamnet"
         assert result["available"] is True
         assert 0 < result["inference_ms"] < 5000
         assert len(result["top_labels"]) == 5
+        assert any(d["category"] == "doorbell" for d in result["detected"])
         print(f"doorbell_two_tone: {[t['label'] for t in result['top_labels']]}")
 
     def test_noise_band_scores_water_or_noise(self, service, fixtures):

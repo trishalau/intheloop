@@ -106,10 +106,11 @@ export const api = {
     return request<T>(path, { method: 'POST', body, signal })
   },
 
-  uploadFile<T>(path: string, file: File | Blob, signal?: AbortSignal): Promise<T> {
+  async uploadFile<T>(path: string, file: File | Blob, signal?: AbortSignal): Promise<T> {
     const form = new FormData()
     const filename = file instanceof File ? file.name : `chunk.webm`
     form.append('file', file, filename)
-    return request<T>(path, { method: 'POST', body: form, isFile: true, signal })
+    const body = await request<Envelope<T>>(path, { method: 'POST', body: form, isFile: true, signal })
+    return body.data as T
   },
 }

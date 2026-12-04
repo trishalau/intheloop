@@ -112,12 +112,8 @@
       "privacyNote": "您的麦克风音频会发送到 intheloop. 服务进行声音识别，绝不会被录制或存储。您可随时停止聆听。",
       "groups": {
         "door": "门与访客",
-        "devices": "电话与设备",
-        "household": "家居声音",
-        "people": "人",
-        "animals": "动物",
-        "outdoor": "户外声音",
-        "entertainment": "娱乐"
+        "phonesAppliances": "电话与家用电器",
+        "people": "人"
       },
       "consent": "HearHome 是日常提醒助手，不能替代紧急警报。"
     },
