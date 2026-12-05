@@ -92,8 +92,12 @@ class TestModelLoading:
     def test_every_category_has_a_hint(self, service):
         from app.services.sound_service import CATEGORY_HINTS, CATEGORY_LABELS
 
-        for category in CATEGORY_LABELS:
+        # Internal categories merged into public ones (phone/timer → ringing)
+        # map to the public hint; everything else has its own.
+        public = {c for c in CATEGORY_LABELS} - {"phone", "timer"}
+        for category in public:
             assert category in CATEGORY_HINTS
+        assert "ringing" in CATEGORY_HINTS
 
 
 class TestRealInference:

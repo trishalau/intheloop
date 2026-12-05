@@ -124,14 +124,17 @@ describe('mixed-language mode', () => {
     expect(MIX_LANGUAGE_CODE).toBe('mix')
   })
 
-  it('setLanguage accepts mix and sets the first rotation language', async () => {
+  it('mix mode routes to the live transcription provider or refuses honestly', async () => {
     const svc = (await import('@/services/speechRecognitionService')).default
     expect(svc.sessionLanguage).not.toBe('mix')
     const ok = svc.setLanguage('mix')
-    expect(ok).toBe(true)
-    expect(svc.sessionLanguage).toBe('mix')
-    expect(['en-US', 'ms-MY', 'zh-CN', 'yue-Hant-HK']).toContain(svc.language)
-    // clean up so other tests aren't affected
-    svc.setLanguage('en-US')
+    if (svc.isSupportedForLanguage('mix')) {
+      expect(ok).toBe(true)
+      expect(svc.sessionLanguage).toBe('mix')
+      svc.setLanguage('en-US')
+    } else {
+      // jsdom: live provider unsupported — must refuse, never fake it.
+      expect(ok).toBe(false)
+    }
   })
 })
