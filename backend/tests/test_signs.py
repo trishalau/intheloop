@@ -80,6 +80,7 @@ class TestRecogniseLetter:
         from app.services.asl_letter_service import ASLLetterService
 
         service = ASLLetterService()
-        booster, labels = service._load()
-        assert booster is not None
-        assert sorted(labels) == list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        model, scaler, labels = service._load()
+        assert model is not None
+        assert scaler is not None
+        assert sorted(labels.values()) == list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")

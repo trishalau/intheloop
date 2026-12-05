@@ -190,7 +190,7 @@ Body: `{ message (≤1000 chars), mode: "improve"|"clearer"|"polite"|"shorten" }
 ### `POST /api/signs/recognise-letter`
 
 Local A–Z fingerspelling prediction from 21 MediaPipe hand landmarks. The
-backend returns `letter` (null when confidence is below 0.8), `bestGuess`,
+backend returns `letter` (null when confidence is below 0.6), `bestGuess`,
 `confidence`, `threshold` and the top three class probabilities. Optional
 `imageWidth` and `imageHeight` preserve the training camera geometry. Requests
 contain landmarks only; the route does not save or log them. The A–Z model and

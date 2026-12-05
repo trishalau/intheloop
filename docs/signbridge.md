@@ -8,10 +8,13 @@ remains a separate Gemini-powered video feature.
 
 - **Spell A–Z:** the app tracks one hand with MediaPipe. It sends the 21 hand
   landmarks to the local Flask endpoint `POST /api/signs/recognise-letter`.
-  The public XGBoost classifier returns letter predictions; a hold-and-release
-  filter builds a sequence in the message composer. J and Z are classified
+  The public Random Forest classifier returns letter predictions; a hold-and-release
+  filter builds a sequence in the message composer. It follows the ASL alphabet
+  chart for static handshapes. J and Z are classified
   from their held end handshapes, rather than the full movement.
-- **My signs:** the user names a sign and records three 1.8-second examples.
+- **Spell A–Z + my signs:** both local letter recognition and saved personal
+  signs run together.
+- **My signs:** the user names a sign and records three 2.8-second examples.
   The browser keeps these sequences in local storage and compares future hand
   landmark sequences on-device. The matching is personal to this browser; it
   is a sample-based prototype rather than a general trained model. It works
@@ -33,11 +36,11 @@ configured Gemini API.
 
 Install frontend dependencies and run `npm run prepare:signbridge-assets` to
 download the pinned 7.8 MB MediaPipe Hand Landmarker model and copy its local
-WASM runtime. The A–Z backend needs the `xgboost` dependency in
+WASM runtime. The A–Z backend needs the `scikit-learn` and `joblib` dependencies in
 `backend/requirements.txt` and the public model files in
 `backend/ml_models/asl_letters/`. The classifier and labels are from
-[pvpcoder/ASL-TRANSLATOR](https://github.com/pvpcoder/ASL-TRANSLATOR); its
-MIT license is included beside the model.
+[harshittt15/sign-language-translator](https://github.com/harshittt15/sign-language-translator); its
+upstream repository declares MIT; attribution is included beside the model.
 
 ## Limits
 
