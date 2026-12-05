@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Sparkles } from 'lucide-react'
 import { ArrowRight, Camera, Mic, Video, Volume2 } from 'lucide-react'
 import { useI18n } from '@/contexts/I18nContext'
 import { EVERYDAY_MODULES, FLAGSHIP_MODULES, getModule, type ModuleConfig } from '@/config/modules'
@@ -202,6 +203,22 @@ export default function Dashboard() {
             <EverydayCard key={mod.id} module={mod} />
           ))}
         </div>
+      </section>
+
+      {/* Loop Assistant shortcut */}
+      <section aria-labelledby="assistant-heading">
+        <Link
+          to="/assistant"
+          className="card-surface p-6 flex items-start gap-4 transition-transform hover:-translate-y-0.5 focus-within:-translate-y-0.5"
+        >
+          <span aria-hidden="true" className="grid place-items-center w-14 h-14 rounded-2xl bg-lavender-soft shrink-0">
+            <Sparkles size={28} className="text-purple-deep" aria-hidden="true" />
+          </span>
+          <div>
+            <h3 className="text-xl font-bold text-ink">{t('modules.assistant.name')}</h3>
+            <p className="mt-1.5 text-ink-soft leading-relaxed">{t('modules.assistant.description')}</p>
+          </div>
+        </Link>
       </section>
 
       {/* Quick communication */}

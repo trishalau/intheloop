@@ -7,6 +7,7 @@ import Dashboard from '@/pages/Dashboard'
 import Tools from '@/pages/Tools'
 import Activity from '@/pages/Activity'
 import Settings from '@/pages/Settings'
+import Assistant from '@/pages/Assistant'
 import HearHome from '@/pages/HearHome'
 import TalkTogether from '@/pages/TalkTogether'
 import SignBridge from '@/pages/SignBridge'
@@ -25,6 +26,7 @@ export default function App() {
             <Route path="tools" element={<Tools />} />
             <Route path="activity" element={<Activity />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="assistant" element={<Assistant />} />
             <Route path="hear-home" element={<HearHome />} />
             <Route path="talk-together" element={<TalkTogether />} />
             <Route path="sign-bridge" element={<SignBridge />} />

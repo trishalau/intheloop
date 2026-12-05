@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Activity, ChevronLeft, Home, Settings, SlidersHorizontal, Wrench } from 'lucide-react'
+import { Activity, ChevronLeft, Home, Settings, SlidersHorizontal, Sparkles, Wrench } from 'lucide-react'
 import { useI18n } from '@/contexts/I18nContext'
 import { EVERYDAY_MODULES, FLAGSHIP_MODULES } from '@/config/modules'
 import { Wordmark, LogoMark } from '@/components/shared/Logo'
@@ -200,6 +200,7 @@ function Header() {
             <div className="p-3 flex flex-col gap-1">
               <SidebarLink to="/" icon={<Home size={20} aria-hidden="true" />} label={t('nav.home')} />
               <ModuleLinks />
+              <SidebarLink to="/assistant" icon={<Sparkles size={20} aria-hidden="true" />} label={t('nav.assistant')} />
               <SidebarLink to="/activity" icon={<Activity size={20} aria-hidden="true" />} label={t('nav.activity')} />
               <SidebarLink to="/settings" icon={<Settings size={20} aria-hidden="true" />} label={t('nav.settings')} />
               <div className="p-3">
@@ -280,6 +281,7 @@ export default function AppLayout() {
           <SidebarLink to="/" icon={<Home size={20} aria-hidden="true" />} label={t('nav.home')} />
           <SidebarLink to="/tools" icon={<Wrench size={20} aria-hidden="true" />} label={t('nav.tools')} />
           <ModuleLinks />
+          <SidebarLink to="/assistant" icon={<Sparkles size={20} aria-hidden="true" />} label={t('nav.assistant')} />
           <SidebarLink to="/activity" icon={<Activity size={20} aria-hidden="true" />} label={t('nav.activity')} />
           <SidebarLink to="/settings" icon={<Settings size={20} aria-hidden="true" />} label={t('nav.settings')} />
         </div>
