@@ -1,4 +1,4 @@
-"""Local ASL fingerspelling classifier, based on pvpcoder/ASL-TRANSLATOR."""
+"""ASL A–Z handshape classifier trained on the public ASL Alphabet dataset."""
 
 from __future__ import annotations
 
@@ -6,13 +6,13 @@ import json
 import threading
 from pathlib import Path
 
+import joblib
 import numpy as np
-import xgboost as xgb
 
 MODEL_DIR = Path(__file__).resolve().parents[2] / "ml_models" / "asl_letters"
 NUM_LANDMARKS = 21
-TRAINING_ASPECT = 640 / 480
-CONFIDENCE_THRESHOLD = 0.8
+NUM_FEATURES = NUM_LANDMARKS * 3
+CONFIDENCE_THRESHOLD = 0.6
 
 
 class ASLLetterInputError(ValueError):
@@ -20,28 +20,31 @@ class ASLLetterInputError(ValueError):
 
 
 class ASLLetterService:
-    """Load the small XGBoost model on first use and retain it for later frames."""
+    """Load the pretrained Random Forest model and scaler once per process."""
 
     def __init__(self) -> None:
-        self._booster: xgb.Booster | None = None
-        self._labels: list[str] | None = None
+        self._model = None
+        self._scaler = None
+        self._labels: dict[int, str] | None = None
         self._lock = threading.Lock()
 
-    def _load(self) -> tuple[xgb.Booster, list[str]]:
-        if self._booster is not None and self._labels is not None:
-            return self._booster, self._labels
+    def _load(self):
+        if self._model is not None and self._scaler is not None and self._labels is not None:
+            return self._model, self._scaler, self._labels
         with self._lock:
-            if self._booster is None or self._labels is None:
-                booster = xgb.Booster()
-                booster.load_model(MODEL_DIR / "asl_model.json")
-                booster.set_param({"nthread": 1})
-                labels = json.loads((MODEL_DIR / "labels.json").read_text())
-                if len(labels) != 26 or set(labels) != set("ABCDEFGHIJKLMNOPQRSTUVWXYZ"):
+            if self._model is None or self._scaler is None or self._labels is None:
+                model = joblib.load(MODEL_DIR / "sign_language_model.pkl")
+                scaler = joblib.load(MODEL_DIR / "feature_scaler.pkl")
+                metadata = json.loads((MODEL_DIR / "metadata.json").read_text())
+                labels = {int(index): letter for index, letter in metadata["label_decoder"].items()}
+                if set(labels.values()) != set("ABCDEFGHIJKLMNOPQRSTUVWXYZ"):
                     raise RuntimeError("The ASL model does not contain all A–Z labels")
-                if booster.num_features() != NUM_LANDMARKS * 3:
+                if getattr(model, "n_features_in_", None) != NUM_FEATURES:
                     raise RuntimeError("Unexpected ASL model feature count")
-                self._booster, self._labels = booster, labels
-        return self._booster, self._labels
+                if getattr(scaler, "n_features_in_", None) != NUM_FEATURES:
+                    raise RuntimeError("Unexpected ASL scaler feature count")
+                self._model, self._scaler, self._labels = model, scaler, labels
+        return self._model, self._scaler, self._labels
 
     @staticmethod
     def _features(landmarks: object, image_width: object, image_height: object) -> np.ndarray:
@@ -54,9 +57,8 @@ class ASLLetterService:
         if not np.isfinite(points).all():
             raise ASLLetterInputError("Landmarks must be finite numbers")
 
-        # Match pvpcoder's webcam training path: mirror the camera and preserve
-        # the 4:3 training geometry for wide or portrait webcams.
-        points[:, 0] = 1.0 - points[:, 0]
+        # The model was trained on square ASL alphabet photos. Recreate the
+        # same centered square crop from normalized camera landmarks.
         if (
             isinstance(image_width, (int, float))
             and not isinstance(image_width, bool)
@@ -66,17 +68,24 @@ class ASLLetterService:
             and image_height > 0
         ):
             aspect = image_width / image_height
-            if aspect > TRAINING_ASPECT:
-                points[:, (0, 2)] *= aspect / TRAINING_ASPECT
-            elif aspect < TRAINING_ASPECT:
-                points[:, 1] *= TRAINING_ASPECT / aspect
+            if aspect > 1:
+                points[:, 0] = (points[:, 0] - (1 - 1 / aspect) / 2) * aspect
+                points[:, 2] *= aspect
+            elif aspect < 1:
+                points[:, 1] = (points[:, 1] - (1 - aspect) / 2) / aspect
+
+        # Match training: wrist-center each point, then scale by palm size.
         points -= points[0]
-        return points.reshape(1, -1).astype(np.float32)
+        palm_scale = float(np.linalg.norm(points[9]))
+        if palm_scale <= 1e-8:
+            raise ASLLetterInputError("The detected hand landmarks are too close together")
+        points /= palm_scale
+        return points.reshape(1, NUM_FEATURES).astype(np.float32)
 
     def predict(self, landmarks: object, image_width: object = None, image_height: object = None) -> dict:
         features = self._features(landmarks, image_width, image_height)
-        booster, labels = self._load()
-        probabilities = booster.inplace_predict(features)[0]
+        model, scaler, labels = self._load()
+        probabilities = model.predict_proba(scaler.transform(features))[0]
         order = np.argsort(probabilities)[::-1]
         best = int(order[0])
         confidence = float(probabilities[best])
@@ -86,7 +95,7 @@ class ASLLetterService:
             "bestGuess": labels[best],
             "threshold": CONFIDENCE_THRESHOLD,
             "top": [
-                {"letter": labels[int(i)], "confidence": round(float(probabilities[i]), 4)}
-                for i in order[:3]
+                {"letter": labels[int(index)], "confidence": round(float(probabilities[index]), 4)}
+                for index in order[:3]
             ],
         }

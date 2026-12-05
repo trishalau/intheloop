@@ -5,6 +5,7 @@ import {
   Circle,
   Copy,
   Hand,
+  Languages,
   Maximize2,
   Minimize2,
   Share2,
@@ -22,6 +23,7 @@ import { getModule } from '@/config/modules'
 import { useCamera } from '@/hooks/useCamera'
 import signRecognitionService, { type AslRecognitionResult } from '@/services/signRecognitionService'
 import textToSpeechService from '@/services/textToSpeechService'
+import { api } from '@/services/api'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader, CardContent } from '@/components/ui/Card'
 import { TextArea, TextInput } from '@/components/ui/Input'
@@ -82,6 +84,9 @@ export default function SignBridge() {
   const [fullscreen, setFullscreen] = useState(false)
   const [fullscreenSize, setFullscreenSize] = useState<'lg' | 'xl' | 'xxl'>('xl')
   const [shareError, setShareError] = useState<string | null>(null)
+  const [translation, setTranslation] = useState<{ language: string; text: string } | null>(null)
+  const [translating, setTranslating] = useState(false)
+  const [aiAvailable, setAiAvailable] = useState(false)
   const [liveState, setLiveState] = useState<LocalLiveState>('idle')
   const [latestLocalLabel, setLatestLocalLabel] = useState('')
   const [liveRecognitionMode, setLiveRecognitionMode] = useState<LocalRecognitionMode>('combined')
@@ -109,6 +114,14 @@ export default function SignBridge() {
     return () => {
       signRecognitionService.reset()
     }
+  }, [])
+
+  // Gemini availability for live-mode translation.
+  useEffect(() => {
+    void api
+      .capabilities()
+      .then((caps) => setAiAvailable(caps.gemini === true))
+      .catch(() => setAiAvailable(false))
   }, [])
 
   // Release the camera when leaving the module.
@@ -422,6 +435,7 @@ export default function SignBridge() {
     setSegments([])
     setMessage('')
     setRecognised([])
+    setTranslation(null)
   }
 
   const onEditMessage = (text: string) => {
@@ -431,6 +445,7 @@ export default function SignBridge() {
       setMessage(composedMessage())
     }
     setMessage(text)
+    setTranslation(null)
     if (text.trim() === '' && segments.length === 0) {
       setMessageHistory([])
     }
@@ -448,8 +463,26 @@ export default function SignBridge() {
       .catch(() => undefined)
   }
 
-  const shareMessage = async () => {
+  const translateMessage = async (language: string) => {
     const text = composedMessage().trim()
+    if (!text || !aiAvailable) return
+    setTranslating(true)
+    setShareError(null)
+    try {
+      const result = await api.post<{ translations: string[] }>('/api/translate', {
+        texts: [text],
+        outputLanguage: language,
+      })
+      setTranslation({ language, text: result.translations[0] ?? '' })
+    } catch {
+      setShareError(t('modules.sign-bridge.translateFailed'))
+    } finally {
+      setTranslating(false)
+    }
+  }
+
+  const shareMessage = async () => {
+    const text = (mode === 'live' && translation ? translation.text : composedMessage()).trim()
     if (!text) return
     setShareError(null)
     if (navigator.share) {
@@ -467,7 +500,7 @@ export default function SignBridge() {
   // -- Full-screen communication card -------------------------------------------
 
   if (fullscreen) {
-    const text = composedMessage().trim()
+    const text = (mode === 'live' && translation ? translation.text : composedMessage()).trim()
     const sizeClass = { lg: 'text-4xl', xl: 'text-6xl', xxl: 'text-8xl' }[fullscreenSize]
     return (
       <div className="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center p-8" role="dialog" aria-label={t('modules.speak-for-me.fullscreenTitle')}>
@@ -862,6 +895,37 @@ export default function SignBridge() {
               <Maximize2 size={18} aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">{t('modules.speak-for-me.fullscreen')}</span>
             </Button>
+
+            {/* Live-mode translation (not shown for Record & Translate) */}
+            {mode === 'live' && (
+              <div className="w-full mt-2 rounded-2xl border border-lavender-soft bg-lavender-soft/25 p-4">
+                <p className="font-bold text-ink flex items-center gap-2">
+                  <Languages size={18} aria-hidden="true" className="text-purple-deep" />
+                  {t('modules.sign-bridge.translation')}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2.5">
+                  {(['ms', 'zh'] as const).map((lang) => (
+                    <Button
+                      key={lang}
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void translateMessage(lang)}
+                      disabled={!aiAvailable || !composedMessage().trim() || translating}
+                    >
+                      {lang === 'ms' ? 'Bahasa Melayu' : '中文'}
+                    </Button>
+                  ))}
+                </div>
+                {!aiAvailable && <p className="mt-2 text-sm text-ink-soft">{t('modules.talk-together.aiUnavailable')}</p>}
+                {translating && <p className="mt-2 text-sm text-ink-soft">{t('common.loading')}</p>}
+                {translation && (
+                  <div className="mt-3 rounded-xl bg-white p-4">
+                    <p className="text-xs font-bold text-ink-soft uppercase mb-1">{t('modules.sign-bridge.translatedLabel')}</p>
+                    <p className="text-lg text-ink leading-relaxed">{translation.text}</p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           {shareError && (
             <div className="mt-3">

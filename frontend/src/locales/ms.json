@@ -289,7 +289,10 @@
       "undo": "Buat asal",
       "clearMessage": "Kosongkan mesej",
       "shareUnsupported": "Perkongsian tidak disokong dalam pelayar ini.",
-      "privacy": "Video kamera dan bingkai sampel dihantar kepada Gemini untuk pengecaman. Fail yang dimuat naik dipadam selepas diproses apabila boleh. Kandungan pelan percuma mungkin digunakan untuk menambah baik produk Google. Pengecaman boleh tersilap dan bukan pengganti jurubahasa bertauliah."
+      "privacy": "Video kamera dan bingkai sampel dihantar kepada Gemini untuk pengecaman. Fail yang dimuat naik dipadam selepas diproses apabila boleh. Kandungan pelan percuma mungkin digunakan untuk menambah baik produk Google. Pengecaman boleh tersilap dan bukan pengganti jurubahasa bertauliah.",
+      "translation": "Terjemah mesej",
+      "translatedLabel": "Diterjemah",
+      "translateFailed": "Permintaan AI gagal. Sila cuba semula."
     },
     "speak-for-me": {
       "name": "SpeakForMe",
