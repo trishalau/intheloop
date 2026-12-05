@@ -8,9 +8,7 @@ import {
   Maximize2,
   Minimize2,
   Share2,
-  Sparkles,
   Square,
-  Languages,
   Plus,
   Trash2,
   Undo2,
@@ -24,7 +22,6 @@ import { getModule } from '@/config/modules'
 import { useCamera } from '@/hooks/useCamera'
 import signRecognitionService, { type AslRecognitionResult } from '@/services/signRecognitionService'
 import textToSpeechService from '@/services/textToSpeechService'
-import { api } from '@/services/api'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader, CardContent } from '@/components/ui/Card'
 import { TextArea, TextInput } from '@/components/ui/Input'
@@ -85,11 +82,6 @@ export default function SignBridge() {
   const [fullscreen, setFullscreen] = useState(false)
   const [fullscreenSize, setFullscreenSize] = useState<'lg' | 'xl' | 'xxl'>('xl')
   const [shareError, setShareError] = useState<string | null>(null)
-  const [translation, setTranslation] = useState<{ language: string; text: string } | null>(null)
-  const [translating, setTranslating] = useState(false)
-  const [rewriteResult, setRewriteResult] = useState<string | null>(null)
-  const [rewriting, setRewriting] = useState(false)
-  const [aiAvailable, setAiAvailable] = useState(false)
   const [liveState, setLiveState] = useState<LocalLiveState>('idle')
   const [latestLocalLabel, setLatestLocalLabel] = useState('')
   const [liveRecognitionMode, setLiveRecognitionMode] = useState<LocalRecognitionMode>('combined')
@@ -108,12 +100,11 @@ export default function SignBridge() {
   const liveGenerationRef = useRef(0)
   const localSessionRef = useRef<LocalAslSession | null>(null)
 
-  // Provider availability + Gemini (for translate/improve) on mount.
+  // Provider availability on mount.
   useEffect(() => {
-    void signRecognitionService.checkAvailability().then((caps) => {
+    void signRecognitionService.checkAvailability().then(() => {
       setProviderStatus(signRecognitionService.status)
       setProviderReason(signRecognitionService.unavailableReason)
-      setAiAvailable(caps?.available === true)
     })
     return () => {
       signRecognitionService.reset()
@@ -431,8 +422,6 @@ export default function SignBridge() {
     setSegments([])
     setMessage('')
     setRecognised([])
-    setTranslation(null)
-    setRewriteResult(null)
   }
 
   const onEditMessage = (text: string) => {
@@ -441,8 +430,6 @@ export default function SignBridge() {
       pushHistory()
       setMessage(composedMessage())
     }
-    setTranslation(null)
-    setRewriteResult(null)
     setMessage(text)
     if (text.trim() === '' && segments.length === 0) {
       setMessageHistory([])
@@ -462,7 +449,7 @@ export default function SignBridge() {
   }
 
   const shareMessage = async () => {
-    const text = (translation?.text ?? composedMessage()).trim()
+    const text = composedMessage().trim()
     if (!text) return
     setShareError(null)
     if (navigator.share) {
@@ -477,46 +464,10 @@ export default function SignBridge() {
     }
   }
 
-  const translateMessage = async (language: string) => {
-    const text = composedMessage().trim()
-    if (!text || !aiAvailable) return
-    setTranslating(true)
-    setShareError(null)
-    try {
-      const result = await api.post<{ translations: string[] }>('/api/translate', {
-        texts: [text],
-        outputLanguage: language,
-      })
-      setTranslation({ language, text: result.translations[0] ?? '' })
-    } catch {
-      setShareError(t('modules.sign-bridge.translateFailed'))
-    } finally {
-      setTranslating(false)
-    }
-  }
-
-  const improveMessage = async (modeKey: string) => {
-    const text = composedMessage().trim()
-    if (!text || !aiAvailable) return
-    setRewriting(true)
-    setShareError(null)
-    try {
-      const result = await api.post<{ message: string }>('/api/communication/rewrite', {
-        message: text,
-        mode: modeKey,
-      })
-      setRewriteResult(result.message)
-    } catch {
-      setShareError(t('modules.sign-bridge.translateFailed'))
-    } finally {
-      setRewriting(false)
-    }
-  }
-
   // -- Full-screen communication card -------------------------------------------
 
   if (fullscreen) {
-    const text = (translation?.text ?? composedMessage()).trim()
+    const text = composedMessage().trim()
     const sizeClass = { lg: 'text-4xl', xl: 'text-6xl', xxl: 'text-8xl' }[fullscreenSize]
     return (
       <div className="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center p-8" role="dialog" aria-label={t('modules.speak-for-me.fullscreenTitle')}>
@@ -918,76 +869,6 @@ export default function SignBridge() {
             </div>
           )}
 
-          {/* Translation */}
-          <div className="mt-6 rounded-2xl border border-lavender-soft bg-lavender-soft/25 p-4">
-            <p className="font-bold text-ink flex items-center gap-2">
-              <Languages size={18} aria-hidden="true" className="text-purple-deep" />
-              {t('modules.sign-bridge.translation')}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2.5">
-              {(['ms', 'zh'] as const).map((lang) => (
-                <Button
-                  key={lang}
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void translateMessage(lang)}
-                  disabled={!aiAvailable || !composedMessage().trim() || translating}
-                >
-                  {lang === 'ms' ? 'Bahasa Melayu' : '中文'}
-                </Button>
-              ))}
-            </div>
-            {!aiAvailable && <p className="mt-2 text-sm text-ink-soft">{t('modules.talk-together.aiUnavailable')}</p>}
-            {translation && (
-              <div className="mt-3 rounded-xl bg-white p-4">
-                <p className="text-xs font-bold text-ink-soft uppercase mb-1">{t('modules.sign-bridge.translatedLabel')}</p>
-                <p className="text-lg text-ink leading-relaxed">{translation.text}</p>
-              </div>
-            )}
-          </div>
-
-          {/* AI improve */}
-          <div className="mt-4 rounded-2xl border border-lavender-soft bg-lavender-soft/25 p-4">
-            <p className="font-bold text-ink flex items-center gap-2">
-              <Sparkles size={18} aria-hidden="true" className="text-purple-deep" />
-              {t('modules.speak-for-me.aiHelp')}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2.5">
-              {(['improve', 'clearer', 'polite', 'shorten'] as const).map((modeKey) => (
-                <Button
-                  key={modeKey}
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void improveMessage(modeKey)}
-                  disabled={!aiAvailable || !composedMessage().trim() || rewriting}
-                >
-                  {t(`modules.speak-for-me.rewriteModes.${modeKey}`)}
-                </Button>
-              ))}
-            </div>
-            {rewriting && <p className="mt-2 text-sm text-ink-soft">{t('common.loading')}</p>}
-            {rewriteResult && (
-              <div className="mt-3 rounded-xl bg-white p-4">
-                <p className="text-lg text-ink leading-relaxed">{rewriteResult}</p>
-                <div className="mt-3 flex gap-2.5">
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      pushHistory()
-                      setMessage(rewriteResult)
-                      setSegments([])
-                      setRewriteResult(null)
-                    }}
-                  >
-                    {t('modules.speak-for-me.useRewrite')}
-                  </Button>
-                  <Button size="sm" variant="secondary" onClick={() => setRewriteResult(null)}>
-                    {t('common.cancel')}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
         </CardContent>
       </Card>
 

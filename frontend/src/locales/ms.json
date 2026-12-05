@@ -288,9 +288,6 @@
       "addSpace": "Jarak",
       "undo": "Buat asal",
       "clearMessage": "Kosongkan mesej",
-      "translation": "Terjemah mesej",
-      "translatedLabel": "Diterjemah",
-      "translateFailed": "Permintaan AI gagal. Sila cuba semula.",
       "shareUnsupported": "Perkongsian tidak disokong dalam pelayar ini.",
       "privacy": "Video kamera dan bingkai sampel dihantar kepada Gemini untuk pengecaman. Fail yang dimuat naik dipadam selepas diproses apabila boleh. Kandungan pelan percuma mungkin digunakan untuk menambah baik produk Google. Pengecaman boleh tersilap dan bukan pengganti jurubahasa bertauliah."
     },

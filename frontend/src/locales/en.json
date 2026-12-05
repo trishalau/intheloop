@@ -288,9 +288,6 @@
       "addSpace": "Space",
       "undo": "Undo",
       "clearMessage": "Clear message",
-      "translation": "Translate message",
-      "translatedLabel": "Translated",
-      "translateFailed": "The AI request failed. Please try again.",
       "shareUnsupported": "Sharing is not supported in this browser.",
       "privacy": "Camera video and sampled frames are sent to Gemini for recognition. Uploaded files are deleted after processing when possible. Free-tier content may be used to improve Google products. Recognition can make mistakes and is not a replacement for a qualified interpreter."
     },

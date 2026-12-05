@@ -288,9 +288,6 @@
       "addSpace": "空格",
       "undo": "撤销",
       "clearMessage": "清空消息",
-      "translation": "翻译消息",
-      "translatedLabel": "翻译结果",
-      "translateFailed": "AI 请求失败，请重试。",
       "shareUnsupported": "此浏览器不支持分享。",
       "privacy": "摄像头视频和抽取的画面会发送给 Gemini 进行识别。处理完成后，应用会尽可能删除上传的文件。免费方案中的内容可能会用于改进 Google 产品。识别可能出错，不能替代专业手语翻译。"
     },
