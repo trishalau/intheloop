@@ -37,9 +37,10 @@ Existing tools are fragmented, technical and rarely multilingual. InTheLoop brin
 | **TalkTogether** | Inclusive conversations with live captions and AI summaries | 3 ✅ |
 | **SignBridge** | ASL live word-sign recognition and A–Z fingerspelling, plus recorded-video translation | 4 ✅ |
 | **SpeakForMe** | Two-way communication: type-to-speech with quick phrases | 3 ✅ |
-| **VoiceBridge** | Understand voice messages: transcription, translation, summaries | 5 |
-| **ClearVisit** | Navigate appointments with accessible communication | 5 |
-| **QueueSense** | Follow spoken queue numbers and public announcements | 5 |
+| **VoiceBridge** | Understand voice messages: transcription, translation, summaries | 5 ✅ |
+| **ClearVisit** | Navigate appointments with accessible communication | 5 ✅ |
+| **QueueSense** | Follow spoken queue numbers and public announcements | 5 ✅ |
+| **Loop Assistant** | Grounded AI help across all your intheloop. activity | 5 ✅ |
 
 ## Technology stack
 
@@ -137,7 +138,12 @@ Phases 1–2 run fully without a remote database (guest mode, local storage only
 - Appointment notes/questions with local persistence (ClearVisit).
 - Local activity history — genuine completed actions only.
 - Flask backend: health/config/capabilities endpoints, `POST /api/audio/classify` (real YAMNet inference, in-memory WebM/opus decoding via PyAV), honest 501s for future routes, Gemini service foundation.
-- 54 frontend tests and 82 backend tests, all passing; production build succeeds.
+- **VoiceBridge — voice message understanding:** upload/drag-drop audio (WhatsApp OGG/Opus exports supported) → Gemini audio transcription (verified live) → structured analysis (purpose, dates, locations, requests, actions) → three suggested reply drafts with edit/copy/speak → translation. Transcript survives AI failures.
+- **ClearVisit — three-stage appointments:** Before (details, per-type preset questions with asked-toggles, document checklist), During (live captions + typed responses + full-screen communication preference card + medical-accuracy reminders), After (grounded summary with "please confirm" on ambiguous follow-ups, export). Session-only privacy for medical data.
+- **QueueSense — deterministic queue matching:** parses spoken English/Malay/Mandarin queue numbers ("A satu kosong lima", "叫号一百零五"), token-safe matching (A105 ≠ A1050/B105/115), counter extraction ("kaunter tiga"), full-screen alert with acknowledge + vibration, announcement history. 20 unit tests.
+- **Loop Assistant:** grounded conversational assistant over your recent activity records at `/assistant` — chat, suggested questions, speak/copy replies, honest unavailability without a key.
+- **Deployment-ready:** gunicorn + render.yaml (backend), vercel.json SPA rewrites (frontend), PWA manifest + icons + static-assets-only service worker. See docs/deployment.md.
+- 74 frontend tests and 94 backend tests, all passing; production build succeeds.
 
 **Not yet implemented (clearly labelled in the UI):** full continuous ASL translation, voice message processing, queue matching. SignBridge's live A–Z mode and personal sign matching need no Gemini key; Record & Translate and other Gemini features do (see docs/signbridge.md).
 
@@ -156,7 +162,8 @@ Phases 1–2 run fully without a remote database (guest mode, local storage only
 1. **Phase 1 — Project foundation and architecture** ✅
 2. **Phase 2 — HearHome environmental sound recognition + SignBridge ASL revision** ✅
 3. **Phase 3 — TalkTogether and SpeakForMe** ✅
-4. **Phase 4 — SignBridge ASL recognition** ✅ (current)
+4. **Phase 4 — SignBridge ASL recognition** ✅
+5. **Phase 5–6 — VoiceBridge, ClearVisit, QueueSense, Loop Assistant, deployment prep** ✅ (current)
 3. **Phase 3 — TalkTogether and SpeakForMe** (live captions, AI summaries, TTS polish)
 4. **Phase 4 — SignBridge** (conversational ASL recognition via an external provider — see docs/asl_provider_research.md)
 5. **Phase 5 — VoiceBridge, ClearVisit and QueueSense**
