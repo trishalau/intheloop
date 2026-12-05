@@ -7,7 +7,7 @@
 export const ASSETS = {
   /** Folder with MediaPipe's WASM runtime. */
   mediapipeWasm: 'signbridge/vendor/mediapipe/wasm',
-  /** Single-hand model used for both A–Z and personal sign examples. */
+  /** Single-hand model used for personal sign examples. */
   handModel: 'signbridge/vendor/mediapipe/models/hand_landmarker.task',
 } as const;
 

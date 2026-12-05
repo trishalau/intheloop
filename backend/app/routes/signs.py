@@ -17,13 +17,10 @@ import re
 from flask import Blueprint, request
 
 from app.services.gemini_service import get_gemini_service
-from app.services.asl_letter_service import ASLLetterService, ASLLetterInputError
 from app.utils.responses import error, ok
 
 signs_bp = Blueprint("signs", __name__, url_prefix="/api/signs")
 logger = logging.getLogger(__name__)
-
-letter_service = ASLLetterService()
 
 MAX_GEMINI_FRAME_BYTES = 700 * 1024
 
@@ -44,26 +41,6 @@ def capabilities():
         "gemini_live": gemini.configured,
         "error": None if gemini.configured else "GEMINI_API_KEY is not configured",
     })
-
-
-@signs_bp.post("/recognise-letter")
-def recognise_letter():
-    """Classify one MediaPipe hand as an ASL fingerspelling letter (A–Z)."""
-    payload = request.get_json(silent=True)
-    if not isinstance(payload, dict):
-        return error("A JSON object is required", 400)
-    try:
-        prediction = letter_service.predict(
-            payload.get("landmarks"),
-            payload.get("imageWidth"),
-            payload.get("imageHeight"),
-        )
-    except ASLLetterInputError as exc:
-        return error(str(exc), 400)
-    except Exception as exc:  # noqa: BLE001 — fail without taking down other sign modes
-        logger.exception("Local ASL letter model failed")
-        return error("The local fingerspelling model is unavailable", 503, code="ASL_LETTER_UNAVAILABLE")
-    return ok(prediction)
 
 
 @signs_bp.post("/gemini-live")
@@ -178,8 +155,8 @@ def recognise_frames():
                 continue
             label = re.sub(r"[^A-Z ]", "", raw_label.upper())
             label = re.sub(r"\s+", " ", label).strip()
-            # Keep output as a short English gloss or a fingerspelled letter;
-            # do not let unrestricted model text flow into the UI.
+            # Keep output to short English sign glosses; do not let unrestricted
+            # model text flow into the UI.
             if is_short_gloss(label):
                 segments.append({
                     "text": label,

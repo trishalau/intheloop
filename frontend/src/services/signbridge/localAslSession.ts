@@ -1,4 +1,3 @@
-import { api } from '@/services/api'
 import { TrackerClient } from './ml/tracker-client'
 import { type Frame } from './ml/landmarks'
 import {
@@ -9,20 +8,13 @@ import {
   type GestureSequence,
 } from './customSignModel'
 
-export type LocalRecognitionMode = 'spelling' | 'combined'
-export type LocalTokenKind = 'word' | 'letter'
+export type LocalTokenKind = 'word'
 export type LocalStatus = 'loading' | 'listening' | 'error'
 
 export interface LocalToken {
   text: string
   kind: LocalTokenKind
   confidence?: number
-}
-
-interface LetterPrediction {
-  letter: string | null
-  bestGuess: string
-  confidence: number
 }
 
 interface Capture {
@@ -36,57 +28,15 @@ interface Capture {
   timeout: number
 }
 
-const LETTER_INTERVAL_MS = 180
-const LETTER_THRESHOLD = 0.6
 const CUSTOM_SAMPLE_MS = 100
 const CUSTOM_WINDOW_MS = 2600
-const CUSTOM_MIN_WINDOW_MS = 2000
+const CUSTOM_MIN_WINDOW_MS = 1800
 const CUSTOM_MIN_WINDOW_FRAMES = 8
 const MIN_CUSTOM_SAMPLE_FRAMES = 8
 
-/** Stability and release handling for one-letter-at-a-time fingerspelling. */
-class LetterSequence {
-  private history: Array<{ letter: string | null; time: number }> = []
-  private candidate = ''
-  private candidateSince = 0
-  private locked = ''
-
-  update(prediction: LetterPrediction, time: number): string | null {
-    const letter = prediction.confidence >= LETTER_THRESHOLD ? prediction.letter : null
-    this.history.push({ letter, time })
-    this.history = this.history.slice(-6)
-
-    if (!letter) {
-      const absent = this.history.filter((sample) => sample.letter === null).length
-      this.candidate = ''
-      if (absent >= 4) this.locked = ''
-      return null
-    }
-    const matching = this.history.filter((sample) => sample.letter === letter)
-    if (matching.length < 4) return null
-    if (this.candidate !== letter) {
-      this.candidate = letter
-      this.candidateSince = matching[0]?.time ?? time
-    }
-    if (time - this.candidateSince < 600 || this.locked === letter) return null
-    this.locked = letter
-    return letter
-  }
-
-  reset(): void {
-    this.history = []
-    this.candidate = ''
-    this.locked = ''
-  }
-}
-
-/** Local A–Z spelling and user-trained sign templates. Camera frames stay in this tab. */
+/** Recognize only user-trained sign templates. Camera frames stay in this tab. */
 export class LocalAslSession {
   private stopped = false
-  private letterBusy = false
-  private letterDisabled = false
-  private lastLetterRequest = 0
-  private letterErrors = 0
   private lastCustomSample = 0
   private lastCustomMatch = 0
   private customFrames: Array<{ frame: Frame; t: number }> = []
@@ -94,29 +44,24 @@ export class LocalAslSession {
   private customCandidateCount = 0
   private customLocked = ''
   private capture: Capture | null = null
-  private mode: LocalRecognitionMode
   private signs: CustomSign[]
-  private readonly sequence = new LetterSequence()
   private readonly tracker: TrackerClient
   private readonly onToken: (token: LocalToken) => void
   private readonly onStatus: (status: LocalStatus, message?: string) => void
 
   private constructor(
     tracker: TrackerClient,
-    mode: LocalRecognitionMode,
     signs: CustomSign[],
     onToken: (token: LocalToken) => void,
     onStatus: (status: LocalStatus, message?: string) => void,
   ) {
     this.tracker = tracker
-    this.mode = mode
     this.signs = signs
     this.onToken = onToken
     this.onStatus = onStatus
   }
 
   static async create(
-    mode: LocalRecognitionMode,
     signs: CustomSign[],
     onToken: (token: LocalToken) => void,
     onStatus: (status: LocalStatus, message?: string) => void,
@@ -124,20 +69,11 @@ export class LocalAslSession {
     onStatus('loading')
     try {
       const tracker = await TrackerClient.create()
-      return new LocalAslSession(tracker, mode, signs, onToken, onStatus)
+      return new LocalAslSession(tracker, signs, onToken, onStatus)
     } catch (error) {
       onStatus('error', error instanceof Error ? error.message : 'The local hand tracker could not start.')
       throw error
     }
-  }
-
-  setMode(mode: LocalRecognitionMode): void {
-    this.mode = mode
-    this.sequence.reset()
-    this.customFrames = []
-    this.customCandidate = ''
-    this.customCandidateCount = 0
-    this.customLocked = ''
   }
 
   setCustomSigns(signs: CustomSign[]): void {
@@ -156,12 +92,7 @@ export class LocalAslSession {
         this.collectTrainingFrame(frame, t)
         return
       }
-      if (this.mode === 'spelling' || this.mode === 'combined') {
-        void this.classifyLetter(frame, video)
-      }
-      if (this.mode === 'combined') {
-        this.classifyCustom(frame, t)
-      }
+      this.classifyCustom(frame, t)
     })
   }
 
@@ -211,38 +142,6 @@ export class LocalAslSession {
       capture.resolve(sequenceFromFrames(capture.frames))
     } catch (error) {
       capture.reject(error instanceof Error ? error : new Error('Could not make a sign sample.'))
-    }
-  }
-
-  private async classifyLetter(frame: Frame, video: HTMLVideoElement): Promise<void> {
-    const now = performance.now()
-    if (this.letterDisabled || this.letterBusy || now - this.lastLetterRequest < LETTER_INTERVAL_MS) return
-    this.lastLetterRequest = now
-    if (!readHand(frame)) {
-      const committed = this.sequence.update({ letter: null, bestGuess: '', confidence: 0 }, now)
-      if (committed) this.onToken({ text: committed, kind: 'letter' })
-      return
-    }
-    const landmarks = readHand(frame)
-    if (!landmarks) return
-    this.letterBusy = true
-    try {
-      const prediction = await api.post<LetterPrediction>('/api/signs/recognise-letter', {
-        landmarks,
-        imageWidth: video.videoWidth,
-        imageHeight: video.videoHeight,
-      }, undefined, 2500)
-      this.letterErrors = 0
-      const committed = this.sequence.update(prediction, performance.now())
-      if (committed) this.onToken({ text: committed, kind: 'letter', confidence: prediction.confidence })
-    } catch (error) {
-      this.letterErrors += 1
-      if (this.letterErrors >= 3) this.letterDisabled = true
-      if (this.letterErrors === 1 || this.letterErrors === 3) {
-        this.onStatus('error', error instanceof Error ? error.message : 'The A–Z model could not be reached.')
-      }
-    } finally {
-      this.letterBusy = false
     }
   }
 

@@ -85,8 +85,8 @@ Whisper fallback (Phase 5).
 
 ## Phase 4 — SignBridge (current implementation)
 
-Live recognition offers a public A–Z fingerspelling model and user-recorded
-personal sign templates stored in the browser. Record & Translate samples
+Live recognition offers user-recorded personal sign templates stored in the
+browser. Record & Translate samples
 video in the browser and sends downscaled frames to Gemini. Live recognition
 does not use Gemini; recorded recognition requires `GEMINI_API_KEY`.
 Continuous ASL translation is not implemented. Sign-Speak and Sensifai keys

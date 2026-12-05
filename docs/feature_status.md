@@ -10,7 +10,7 @@ Legend: ✅ functional & verified · 🧪 functional, needs real-device/multi-us
 | **HearHome** sound recognition | ✅ | YAMNet backend inference, 15 categories, notifications, history, preferences. Live E2E verified (24 chunks/min, real audio). Threshold tuning ongoing. |
 | **TalkTogether** live captions | ✅ | Web Speech API, EN/MS/ZH/Cantonese + Mix (Gemini live auto-detect). Chrome/Edge; Firefox typed-only. |
 | TalkTogether Catch Me Up / Ask | ✅ | Gemini, grounded, verified live with the real key. |
-| **SignBridge** fingerspelling (A–Z) | ✅ | Local Random Forest model trained on public ASL alphabet photos, with MediaPipe landmarks — works offline, no key. |
+| **SignBridge** personal signs | 🧪 | User-recorded sign examples matched locally in the browser with MediaPipe landmarks. |
 | SignBridge frame recognition | ✅ | Gemini sampled-frames mode (needs `GEMINI_API_KEY`). |
 | SignBridge live ASL streaming | ❌ | Requires provider client-key architecture; documented. |
 | **SpeakForMe** TTS + phrases | ✅ | Three modes, phrase library, full-screen cards. |

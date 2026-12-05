@@ -1,9 +1,7 @@
-"""Tests for the current SignBridge routes (local fingerspelling + Gemini frames).
+"""Tests for SignBridge Gemini frame routes.
 
 The architecture changed between sessions: Sign-Speak was replaced by
-(1) a local MediaPipe-hands fingerspelling letter model bundled with the
-repo and (2) Gemini sampled-frame recognition for short sequences.
-These tests target the current endpoints.
+These tests target the current Gemini sampled-frame endpoint.
 """
 
 import base64
@@ -64,23 +62,3 @@ class TestRecogniseFrames:
         assert response.status_code == 503
         body = response.get_json()
         assert body["error"]["code"] == "ASL_UNAVAILABLE"
-
-
-class TestRecogniseLetter:
-    def test_rejects_bad_payload(self, client):
-        response = client.post("/api/signs/recognise-letter", json={"landmarks": "nope"})
-        assert response.status_code == 400
-
-    def test_rejects_missing_landmarks(self, client):
-        response = client.post("/api/signs/recognise-letter", json={})
-        assert response.status_code == 400
-
-    def test_local_letter_model_loads(self):
-        """The bundled fingerspelling model is a repo asset — genuinely available."""
-        from app.services.asl_letter_service import ASLLetterService
-
-        service = ASLLetterService()
-        model, scaler, labels = service._load()
-        assert model is not None
-        assert scaler is not None
-        assert sorted(labels.values()) == list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")

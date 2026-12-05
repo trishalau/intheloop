@@ -148,16 +148,15 @@ class GeminiService:
         prompt = (
             "You are an experimental ASL demo, not a certified interpreter. "
             "The following JPEG images are ordered webcam frames from one short signing movement. "
-            "Recognize one clear ASL fingerspelled letter A-Z, or one clearly visible sign as a "
-            "short English gloss such as HELLO or THANK YOU. Include J and Z only when their "
-            "movement is visible. Do not mistake a handshape inside a sign for fingerspelling. "
+            "Recognize one clearly visible ASL sign as a short English gloss such as HELLO or "
+            "THANK YOU. Do not identify fingerspelled letters. "
             "The previous emitted token was "
             f"{previous_label or 'NONE'}. If the same handshape is merely being held, set newSign "
             "to false and label UNCERTAIN. If the signer clearly forms a new sign, set newSign "
-            "to true, including when a letter repeats after a visible reset. If unclear, set label "
+            "to true. If unclear, set label "
             "to UNCERTAIN and newSign to false. Do not infer from context. Reply with JSON only, "
-            "exactly {\"label\":\"A\",\"newSign\":true}; label must be one uppercase letter, "
-            "a short uppercase English gloss of up to five words, or UNCERTAIN."
+            "exactly {\"label\":\"HELLO\",\"newSign\":true}; label must be a short "
+            "uppercase English gloss of up to five words, or UNCERTAIN."
         )
         parts = [{"text": prompt}]
         parts.extend(
@@ -216,14 +215,12 @@ class GeminiService:
         prompt = (
             "You are an experimental ASL demo recognizer, not a certified interpreter. "
             "These are ordered still frames sampled from one short signing clip. Recognize clear "
-            "ASL fingerspelling letters A-Z in order, and clearly recognizable ASL signs as short "
-            "English glosses (for example HELLO, THANK YOU, PLEASE, YES, NO, HELP). Consecutive "
-            "frames may show one held letter or sign: output it once, not once per frame. Emit a "
-            "repeated letter only if the signer visibly releases or resets between handshapes. Use "
-            "changes across frames for moving letters J and Z. Do not describe individual handshapes "
-            "as signs. Do not guess from context or invent letters or words; skip anything unclear. "
-            "Return JSON only, for example {\"labels\":[\"H\",\"I\",\"HELLO\"]}. Use short "
-            "uppercase English words for signs and one uppercase letter per fingerspelled letter. "
+            "ASL signs as short English glosses (for example HELLO, THANK YOU, PLEASE, YES, NO, "
+            "HELP). Do not identify fingerspelled letters or describe individual handshapes as "
+            "signs. Consecutive frames may show one held sign: output it once, not once per frame. "
+            "Do not guess from context or invent words; skip anything unclear. Return JSON only, "
+            "for example {\"labels\":[\"HELLO\",\"THANK YOU\"]}. Use short uppercase English "
+            "words for signs. "
             "Return {\"labels\":[]} if nothing is clear."
         )
         parts = [{"text": prompt}]

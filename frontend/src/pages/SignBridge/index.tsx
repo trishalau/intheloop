@@ -20,6 +20,7 @@ import { useI18n } from '@/contexts/I18nContext'
 import { useSettings } from '@/contexts/SettingsContext'
 import { getModule } from '@/config/modules'
 import { useCamera } from '@/hooks/useCamera'
+import cameraService from '@/services/cameraService'
 import signRecognitionService, { type AslRecognitionResult } from '@/services/signRecognitionService'
 import textToSpeechService from '@/services/textToSpeechService'
 import { api } from '@/services/api'
@@ -29,30 +30,27 @@ import { TextArea, TextInput } from '@/components/ui/Input'
 import { Alert, EmptyState } from '@/components/ui/Feedback'
 import { StatusPill } from '@/components/shared/StatusPill'
 import { cn, copyToClipboard } from '@/utils/helpers'
-import { loadCustomSigns, saveCustomSigns, type CustomSign, type GestureSequence } from '@/services/signbridge/customSignModel'
-import type { LocalAslSession, LocalRecognitionMode } from '@/services/signbridge/localAslSession'
+import { loadCustomSigns, reviewCustomSignSamples, saveCustomSigns, type CustomSign, type GestureSequence } from '@/services/signbridge/customSignModel'
+import type { LocalAslSession } from '@/services/signbridge/localAslSession'
 
 
 type LocalLiveState = 'idle' | 'loading' | 'listening'
 
+const CUSTOM_SIGN_SAMPLE_DURATIONS_MS = [2000, 2400, 1800, 2400, 1800]
+const CUSTOM_SIGN_SAMPLE_PACES = ['normal', 'slower', 'faster', 'slower', 'faster'] as const
+const MAX_CUSTOM_SIGN_SAMPLES = CUSTOM_SIGN_SAMPLE_DURATIONS_MS.length
+
 interface Segment {
   id: string
   text: string
-  kind: 'letter' | 'word'
+  kind: 'word' | 'space'
 }
 
 const joinSegments = (items: Segment[]) => {
   let result = ''
-  let previousKind: Segment['kind'] | null = null
   for (const item of items) {
-    if (item.kind === 'letter') {
-      if (result && previousKind === 'word' && !result.endsWith(' ')) result += ' '
-      result += item.text
-    } else {
-      if (result && !result.endsWith(' ')) result += ' '
-      result += item.text
-    }
-    previousKind = item.kind
+    if (item.kind === 'space') result = `${result.trimEnd()} `
+    else result = result ? `${result.trimEnd()} ${item.text}` : item.text
   }
   return result
 }
@@ -63,6 +61,7 @@ export default function SignBridge() {
   const mod = getModule('sign-bridge')
   const { cameraState, start, stop, flip, attach } = useCamera()
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const trainingPreviewRef = useRef<HTMLVideoElement | null>(null)
   const cameraOn = cameraState === 'active'
 
   const [recognised, setRecognised] = useState<AslRecognitionResult[]>([])
@@ -78,7 +77,6 @@ export default function SignBridge() {
   const [aiAvailable, setAiAvailable] = useState(false)
   const [liveState, setLiveState] = useState<LocalLiveState>('idle')
   const [latestLocalLabel, setLatestLocalLabel] = useState('')
-  const [liveRecognitionMode, setLiveRecognitionMode] = useState<LocalRecognitionMode>('combined')
   const [customSigns, setCustomSigns] = useState<CustomSign[]>(() => loadCustomSigns())
   const [customSignFormOpen, setCustomSignFormOpen] = useState(false)
   const [customSignLabel, setCustomSignLabel] = useState('')
@@ -86,12 +84,23 @@ export default function SignBridge() {
   const [capturingSample, setCapturingSample] = useState(false)
   const [sampleProgress, setSampleProgress] = useState<{ elapsedMs: number; detectedFrames: number; handDetected: boolean } | null>(null)
   const [customSignNotice, setCustomSignNotice] = useState<string | null>(null)
+  const sampleReview = trainingSamples.length === MAX_CUSTOM_SIGN_SAMPLES
+    ? reviewCustomSignSamples(trainingSamples)
+    : null
+
+  useEffect(() => {
+    const preview = trainingPreviewRef.current
+    if (!preview) return
+    const stream = cameraOn ? cameraService.getStream() : null
+    if (preview.srcObject !== stream) preview.srcObject = stream
+    if (stream) void preview.play().catch(() => undefined)
+  }, [cameraOn, customSignFormOpen])
 
   // MediaRecorder machinery for Record & Translate.
   const liveGenerationRef = useRef(0)
   const localSessionRef = useRef<LocalAslSession | null>(null)
 
-  // Provider availability on mount (the local fingerspelling model needs no network).
+  // Provider availability for the optional Record & Translate feature.
   useEffect(() => {
     void signRecognitionService.checkAvailability()
     return () => {
@@ -125,6 +134,16 @@ export default function SignBridge() {
     setLiveState('idle')
   }
 
+  const flipCameraAndSyncPreview = async () => {
+    if (!(await flip())) return
+    const preview = trainingPreviewRef.current
+    const stream = cameraService.getStream()
+    if (preview && stream) {
+      preview.srcObject = stream
+      void preview.play().catch(() => undefined)
+    }
+  }
+
   const startLocalLive = async () => {
     if (liveState !== 'idle') return
     setRecogniseError(null)
@@ -140,7 +159,6 @@ export default function SignBridge() {
     try {
       const { LocalAslSession } = await import('@/services/signbridge/localAslSession')
       const session = await LocalAslSession.create(
-        liveRecognitionMode,
         customSigns,
         ({ text, kind, confidence }) => {
           if (generation !== liveGenerationRef.current) return
@@ -173,11 +191,6 @@ export default function SignBridge() {
     }
   }
 
-  const selectLiveRecognitionMode = (nextMode: LocalRecognitionMode) => {
-    setLiveRecognitionMode(nextMode)
-    localSessionRef.current?.setMode(nextMode)
-  }
-
   const recordCustomSignSample = async () => {
     const label = customSignLabel.trim()
     if (!label) {
@@ -197,8 +210,9 @@ export default function SignBridge() {
     setCapturingSample(true)
     setSampleProgress({ elapsedMs: 0, detectedFrames: 0, handDetected: false })
     try {
-      const sample = await session.recordExample(2800, setSampleProgress)
-      setTrainingSamples((previous) => [...previous, sample].slice(0, 3))
+      const duration = CUSTOM_SIGN_SAMPLE_DURATIONS_MS[trainingSamples.length] ?? 2800
+      const sample = await session.recordExample(duration, setSampleProgress)
+      setTrainingSamples((previous) => [...previous, sample].slice(0, MAX_CUSTOM_SIGN_SAMPLES))
     } catch (error) {
       setCustomSignNotice(error instanceof Error ? error.message : t('modules.sign-bridge.recognitionFailed'))
     } finally {
@@ -209,7 +223,12 @@ export default function SignBridge() {
 
   const saveCustomSign = () => {
     const label = customSignLabel.trim()
-    if (!label || trainingSamples.length !== 3) return
+    if (!label || trainingSamples.length !== MAX_CUSTOM_SIGN_SAMPLES) return
+    const review = reviewCustomSignSamples(trainingSamples)
+    if (!review.consistent) {
+      setCustomSignNotice(t('modules.sign-bridge.customSignSamplesInconsistent'))
+      return
+    }
     const sign: CustomSign = {
       id: `custom-${Date.now()}`,
       label,
@@ -221,7 +240,6 @@ export default function SignBridge() {
       saveCustomSigns(updated)
       setCustomSigns(updated)
       localSessionRef.current?.setCustomSigns(updated)
-      selectLiveRecognitionMode('combined')
       setCustomSignLabel('')
       setTrainingSamples([])
       setCustomSignFormOpen(false)
@@ -241,6 +259,11 @@ export default function SignBridge() {
     } catch (error) {
       setCustomSignNotice(error instanceof Error ? error.message : t('modules.sign-bridge.recognitionFailed'))
     }
+  }
+
+  const removeTrainingSample = (index: number) => {
+    setTrainingSamples((previous) => previous.filter((_, sampleIndex) => sampleIndex !== index))
+    setCustomSignNotice(null)
   }
 
   // -- Message composer ---------------------------------------------------------
@@ -280,7 +303,7 @@ export default function SignBridge() {
       setSegments((previous) => [...previous, {
         id: `space-${Date.now()}`,
         text: ' ',
-        kind: 'letter',
+        kind: 'space',
       }])
     }
   }
@@ -397,26 +420,8 @@ export default function SignBridge() {
 
       <Alert tone="info">
         <p>{t('modules.sign-bridge.localLiveIntro')}</p>
-            <p className="mt-1 text-sm">{t('modules.sign-bridge.localLivePrivacy')}</p>
-            <p className="mt-1 text-sm">{t('modules.sign-bridge.spellSequenceHint')}</p>
-          </Alert>
-          <div className="flex flex-wrap gap-2" role="group" aria-label={t('modules.sign-bridge.liveRecognitionMode')}>
-            {(['spelling', 'combined'] as const).map((recognitionMode) => (
-              <Button
-                key={recognitionMode}
-                size="sm"
-                variant={liveRecognitionMode === recognitionMode ? 'primary' : 'secondary'}
-                onClick={() => selectLiveRecognitionMode(recognitionMode)}
-                disabled={liveState === 'loading'}
-                aria-pressed={liveRecognitionMode === recognitionMode}
-              >
-                {recognitionMode === 'spelling'
-                  ? t('modules.sign-bridge.liveSpellingMode')
-                  : `${t('modules.sign-bridge.liveCombinedMode')} (${customSigns.length})`}
-              </Button>
-            ))}
-          </div>
-          <p className="text-sm text-ink-soft">{t('modules.sign-bridge.spellSequenceHint')}</p>
+        <p className="mt-1 text-sm">{t('modules.sign-bridge.localLivePrivacy')}</p>
+      </Alert>
           <Card>
             <CardHeader
               title={t('modules.sign-bridge.mySignsTitle')}
@@ -449,7 +454,29 @@ export default function SignBridge() {
                 </div>
               ))}
               {customSignFormOpen && (
-                <div className="space-y-3 rounded-xl border border-ink/10 p-3">
+                <div className="grid gap-4 rounded-xl border border-ink/10 p-3 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.9fr)]">
+                  <aside className="space-y-2 lg:sticky lg:top-4 lg:self-start" aria-labelledby="sign-training-camera-title">
+                    <h3 id="sign-training-camera-title" className="text-lg font-bold text-ink">
+                      {t('modules.sign-bridge.trainingPreviewTitle')}
+                    </h3>
+                    <div className="relative grid aspect-video place-items-center overflow-hidden rounded-xl bg-black">
+                      <video
+                        ref={trainingPreviewRef}
+                        className="h-full w-full object-contain"
+                        muted
+                        playsInline
+                        aria-label={t('modules.sign-bridge.trainingPreviewTitle')}
+                      />
+                      {!cameraOn && (
+                        <div className="absolute inset-0 grid place-items-center bg-surface p-4 text-center">
+                          <p className="font-medium text-ink">{t('modules.sign-bridge.trainingPreviewOff')}</p>
+                        </div>
+                      )}
+                    </div>
+                    <p className="text-sm text-ink-soft">{t('modules.sign-bridge.framingHint')}</p>
+                  </aside>
+
+                  <div className="space-y-3">
                   <TextInput
                     value={customSignLabel}
                     onChange={(event) => setCustomSignLabel(event.target.value)}
@@ -459,9 +486,46 @@ export default function SignBridge() {
                     disabled={capturingSample || trainingSamples.length > 0}
                   />
                   <p className="text-sm text-ink-soft">{t('modules.sign-bridge.customSignTrainingHint')}</p>
+                  {trainingSamples.length < MAX_CUSTOM_SIGN_SAMPLES && (
+                    <div className={cn(
+                      'rounded-xl border-2 p-4',
+                      CUSTOM_SIGN_SAMPLE_PACES[trainingSamples.length] === 'slower' && 'border-amber-500 bg-amber-50 text-amber-950',
+                      CUSTOM_SIGN_SAMPLE_PACES[trainingSamples.length] === 'faster' && 'border-sky-600 bg-sky-50 text-sky-950',
+                      CUSTOM_SIGN_SAMPLE_PACES[trainingSamples.length] === 'normal' && 'border-purple-deep bg-lavender-soft/40 text-ink',
+                    )} role="status" aria-live="polite">
+                      <p className="text-sm font-bold uppercase tracking-wide">
+                        {t('modules.sign-bridge.customSignSamplePaceHint')}
+                      </p>
+                      <p className="mt-1 text-2xl font-extrabold leading-tight sm:text-3xl">
+                        {t(`modules.sign-bridge.customSignPace${CUSTOM_SIGN_SAMPLE_PACES[trainingSamples.length]!.charAt(0).toUpperCase()}${CUSTOM_SIGN_SAMPLE_PACES[trainingSamples.length]!.slice(1)}`)}
+                      </p>
+                    </div>
+                  )}
                   <p className="text-sm font-semibold" aria-live="polite">
-                    {t('modules.sign-bridge.sampleLabel')}: {trainingSamples.length}/3
+                    {t('modules.sign-bridge.sampleLabel')}: {trainingSamples.length}/{MAX_CUSTOM_SIGN_SAMPLES}
                   </p>
+                  {trainingSamples.length > 0 && (
+                    <div className="flex flex-wrap gap-2" aria-label={t('modules.sign-bridge.sampleLabel')}>
+                      {trainingSamples.map((_, index) => (
+                        <div key={`sample-${index}`} className={cn('flex items-center gap-1 rounded-lg px-2 py-1 text-sm', sampleReview?.mostDifferentSample === index && !sampleReview.consistent ? 'bg-amber-100 text-amber-900' : 'bg-surface text-ink')}>
+                          <span>{t('modules.sign-bridge.sampleLabel')} {index + 1}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeTrainingSample(index)}
+                            disabled={capturingSample}
+                            aria-label={`${t('modules.sign-bridge.removeSample')} ${index + 1}`}
+                            className="rounded px-1 font-bold hover:bg-black/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1"
+                          >×</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {sampleReview && (
+                    <p className={cn('text-sm', sampleReview.consistent ? 'text-green-700' : 'text-amber-800')} role="status" aria-live="polite">
+                      {t(sampleReview.consistent ? 'modules.sign-bridge.customSignSamplesConsistent' : 'modules.sign-bridge.customSignSamplesInconsistent')}
+                      {!sampleReview.consistent && ` ${t('modules.sign-bridge.sampleLabel')} ${sampleReview.mostDifferentSample + 1} ${t('modules.sign-bridge.customSignSampleOutlierHint')}`}
+                    </p>
+                  )}
                   {capturingSample && sampleProgress && (
                     <p className="text-sm text-ink-soft" role="status" aria-live="polite">
                       {t('modules.sign-bridge.recordingSignSample')} {((sampleProgress.elapsedMs / 1000)).toFixed(1)}s · {sampleProgress.detectedFrames} {t('modules.sign-bridge.customSignHandFrames')} · {t(sampleProgress.handDetected ? 'modules.sign-bridge.customSignHandDetected' : 'modules.sign-bridge.customSignHandMissing')}
@@ -473,13 +537,13 @@ export default function SignBridge() {
                       {t('modules.sign-bridge.startLiveForTraining')}
                     </Button>
                   ) : (
-                    <Button size="sm" onClick={() => void recordCustomSignSample()} disabled={liveState !== 'listening' || capturingSample || trainingSamples.length >= 3}>
+                    <Button size="sm" onClick={() => void recordCustomSignSample()} disabled={liveState !== 'listening' || capturingSample || trainingSamples.length >= MAX_CUSTOM_SIGN_SAMPLES}>
                       <Circle size={14} className={capturingSample ? 'fill-red-500 text-red-500' : undefined} aria-hidden="true" />
                       {capturingSample ? t('modules.sign-bridge.recordingSignSample') : t('modules.sign-bridge.recordSignSample')}
                     </Button>
                   )}
-                  {trainingSamples.length === 3 && (
-                    <Button size="sm" variant="secondary" onClick={saveCustomSign}>
+                  {trainingSamples.length === MAX_CUSTOM_SIGN_SAMPLES && (
+                    <Button size="sm" variant="secondary" onClick={saveCustomSign} disabled={!sampleReview?.consistent}>
                       {t('modules.sign-bridge.saveCustomSign')}
                     </Button>
                   )}
@@ -488,6 +552,7 @@ export default function SignBridge() {
                       {t('modules.sign-bridge.clearSamples')}
                     </Button>
                   )}
+                  </div>
                 </div>
               )}
             </CardContent>
@@ -523,24 +588,29 @@ export default function SignBridge() {
                 videoRef.current = el
                 attach(el)
               }}
-              className={cn('h-full w-full object-cover', !cameraOn && 'opacity-0')}
+              className={cn('h-full w-full object-cover', (!cameraOn || customSignFormOpen) && 'opacity-0')}
               muted
               playsInline
               aria-label={t('modules.sign-bridge.cameraSection')}
             />
-            {!cameraOn && (
+            {customSignFormOpen && cameraOn && (
+              <div className="absolute inset-0 grid place-items-center p-6 text-center text-ink-soft">
+                {t('modules.sign-bridge.trainingPreviewInPanel')}
+              </div>
+            )}
+            {!cameraOn && !customSignFormOpen && (
               <div className="absolute inset-0 grid place-items-center p-6">
                 <EmptyState icon={<CameraOff size={28} aria-hidden="true" />} title={t('modules.sign-bridge.cameraOff')}>
                   {t('modules.sign-bridge.framingHint')}
                 </EmptyState>
               </div>
             )}
-            {cameraOn && (
+            {cameraOn && !customSignFormOpen && (
               <div className="absolute top-3 left-3 rounded-lg bg-black/50 px-3 py-1.5 text-sm text-white max-w-[80%]">
                 {t('modules.sign-bridge.framingHint')}
               </div>
             )}
-            {liveState !== 'idle' && (
+            {liveState !== 'idle' && !customSignFormOpen && (
               <div className="absolute top-3 right-3 flex items-center gap-2 rounded-lg bg-black/60 px-3 py-1.5 text-sm text-white" role="status">
                 <Circle size={10} className="fill-red-500 text-red-500" aria-hidden="true" />
                 {t('modules.sign-bridge.localListening')}
@@ -572,7 +642,7 @@ export default function SignBridge() {
                   <CameraOff size={18} aria-hidden="true" />
                   {t('modules.sign-bridge.cameraOff')}
                 </Button>
-                <Button size="lg" variant="secondary" onClick={() => void flip()} disabled={liveState !== 'idle'}>
+                <Button size="lg" variant="secondary" onClick={() => void flipCameraAndSyncPreview()} disabled={liveState !== 'idle'}>
                   <Camera size={18} aria-hidden="true" />
                   <span className="sr-only sm:not-sr-only">{t('modules.sign-bridge.flipCamera')}</span>
                 </Button>

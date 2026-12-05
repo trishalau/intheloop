@@ -19,6 +19,12 @@ export interface CustomSignMatch {
   confidence: number
 }
 
+export interface CustomSignSampleReview {
+  consistent: boolean
+  mostDifferentSample: number
+  maximumDistance: number
+}
+
 export function readHand(frame: Frame): number[][] | null {
   for (const start of [RIGHT_HAND_START, LEFT_HAND_START]) {
     const points: number[][] = []
@@ -122,6 +128,27 @@ function dtwDistance(left: GestureSequence, right: GestureSequence): number {
     }
   }
   return (costs[rows - 1]?.[columns - 1] ?? Infinity) / (left.length + right.length)
+}
+
+/** Check whether the recorded examples are close enough to learn as one sign. */
+export function reviewCustomSignSamples(samples: GestureSequence[]): CustomSignSampleReview {
+  if (samples.length < 2) return { consistent: false, mostDifferentSample: 0, maximumDistance: Infinity }
+  const totals = samples.map(() => 0)
+  const counts = samples.map(() => 0)
+  let maximumDistance = 0
+  for (let left = 0; left < samples.length; left += 1) {
+    for (let right = left + 1; right < samples.length; right += 1) {
+      const distance = dtwDistance(samples[left]!, samples[right]!)
+      totals[left] = (totals[left] ?? 0) + distance
+      totals[right] = (totals[right] ?? 0) + distance
+      counts[left] = (counts[left] ?? 0) + 1
+      counts[right] = (counts[right] ?? 0) + 1
+      maximumDistance = Math.max(maximumDistance, distance)
+    }
+  }
+  const mostDifferentSample = totals.reduce((best, total, index) =>
+    total / (counts[index] || 1) > (totals[best] ?? 0) / (counts[best] || 1) ? index : best, 0)
+  return { consistent: maximumDistance <= 0.28, mostDifferentSample, maximumDistance }
 }
 
 export function matchCustomSign(sequence: GestureSequence, signs: CustomSign[]): CustomSignMatch | null {

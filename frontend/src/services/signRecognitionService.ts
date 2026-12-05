@@ -2,7 +2,7 @@
  * Sign recognition service (SignBridge, Phase 4).
  *
  * Record & Translate uses the backend Gemini proxy. The API key remains
- * server-side. Live A–Z and personal-sign recognition use LocalAslSession.
+ * server-side. Live personal-sign recognition uses LocalAslSession.
  *
  * - Record & Translate: local keyframe sampling → one Gemini multimodal request.
  * No recognition results are ever simulated.

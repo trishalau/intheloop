@@ -187,15 +187,6 @@ Body: `{ message (≤1000 chars), mode: "improve"|"clearer"|"polite"|"shorten" }
 
 ## Implemented (Phase 4) — ASL recognition
 
-### `POST /api/signs/recognise-letter`
-
-Local A–Z fingerspelling prediction from 21 MediaPipe hand landmarks. The
-backend returns `letter` (null when confidence is below 0.6), `bestGuess`,
-`confidence`, `threshold` and the top three class probabilities. Optional
-`imageWidth` and `imageHeight` preserve the training camera geometry. Requests
-contain landmarks only; the route does not save or log them. The A–Z model and
-license attribution are in `backend/ml_models/asl_letters/`.
-
 ### `GET /api/signs/capabilities`
 
 Honest Gemini availability: `{ available, provider, model, modes:
@@ -214,17 +205,17 @@ endTimeSec, confidence, finished }] } }`.
 
 **Errors:** 400 (invalid frame list or image), 502 `ASL_PROVIDER_ERROR`,
 503 `ASL_UNAVAILABLE` (Gemini key missing).
-Returns short English glosses for clear signs and individual tokens for
-fingerspelled letters A–Z; uncertain signs are omitted rather than guessed.
+Returns short English glosses for clear signs; uncertain signs are omitted
+rather than guessed.
 
 ### `POST /api/signs/gemini-live`
 
 JSON body: `{ frames: [base64Jpeg, ...] }` (1–4 ordered frames, each ≤700 KB).
 The backend sends the images to Gemini Flash-Lite and returns
 `{ data: { provider: "gemini", label, newSign } }`, where `label` is a
-fingerspelled letter, a short English gloss for a clear sign, or UNCERTAIN.
+short English gloss for a clear sign, or UNCERTAIN.
 `newSign` helps avoid repeating a held pose and allows a deliberately re-formed
-same letter. This is an experimental recognition demo and uses the server-side
+sign. This is an experimental recognition demo and uses the server-side
 `GEMINI_API_KEY`.
 
 **Errors:** 400 invalid frame input, 502 `ASL_PROVIDER_ERROR`, 503

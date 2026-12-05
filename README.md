@@ -35,7 +35,7 @@ Existing tools are fragmented, technical and rarely multilingual. InTheLoop brin
 | --- | --- | --- |
 | **HearHome** | Environmental sound awareness — make sounds around you visible | 2 |
 | **TalkTogether** | Inclusive conversations with live captions and AI summaries | 3 ✅ |
-| **SignBridge** | ASL live word-sign recognition and A–Z fingerspelling, plus recorded-video translation | 4 ✅ |
+| **SignBridge** | Live recognition of user-trained signs, plus recorded-video translation | 4 ✅ |
 | **SpeakForMe** | Two-way communication: type-to-speech with quick phrases | 3 ✅ |
 | **VoiceBridge** | Understand voice messages: transcription, translation, summaries | 5 ✅ |
 | **ClearVisit** | Navigate appointments with accessible communication | 5 ✅ |
@@ -132,7 +132,7 @@ Phases 1–2 run fully without a remote database (guest mode, local storage only
 - **TalkTogether — live conversation accessibility:** real-time captions with selectable English (US), Bahasa Melayu, Mandarin and Cantonese recognition locales (browser Web Speech API; browser support varies), plus Mix mode using Gemini Live Transcribe for automatic English/Malay/Mandarin/Cantonese detection and code-switching. Mix streams microphone audio to Gemini; timestamped transcripts, manually assigned speaker labels, keyword/name highlighting, question and date detection, typed responses spoken aloud, Catch Me Up summaries and grounded Q&A via Gemini (needs `GEMINI_API_KEY`), transcript export.
 - **SpeakForMe — three communication modes:** Speak a Message (TTS + writing help + full-screen cards), Two-Way Conversation (typed messages spoken, verbal replies transcribed live on one device), Quick Phrases (6 preset categories + personal phrase library with search, favourites, editing — EN/MS/ZH).
 - **HearHome — real environmental sound recognition:** live microphone → 1-second chunks → backend YAMNet inference → 15 sound categories (doorbell, knocking, phone, alarm, dog, cat, water, speech…) → accessible visual notifications with vibration, sound history, and per-category enable/disable preferences. Confidence filtering, temporal smoothing and duplicate suppression included.
-- **SignBridge — experimental ASL recognition:** live mode spells A–Z or recognizes personal sample-based signs saved in the browser. Record & Translate samples video frames and uses Gemini through the backend (`GEMINI_API_KEY`). It is not a full ASL translator.
+- **SignBridge — experimental ASL recognition:** live mode recognizes personal sample-based signs saved in the browser. Record & Translate samples video frames and uses Gemini through the backend (`GEMINI_API_KEY`). It is not a full ASL translator.
 - Browser text-to-speech, preset phrases with copy + speak, full-screen display (SpeakForMe, dashboard).
 - Audio file selection with type/size validation (VoiceBridge).
 - Appointment notes/questions with local persistence (ClearVisit).
@@ -145,7 +145,7 @@ Phases 1–2 run fully without a remote database (guest mode, local storage only
 - **Deployment-ready:** gunicorn + render.yaml (backend), vercel.json SPA rewrites (frontend), PWA manifest + icons + static-assets-only service worker. See docs/deployment.md.
 - 74 frontend tests and 94 backend tests, all passing; production build succeeds.
 
-**Not yet implemented (clearly labelled in the UI):** full continuous ASL translation, voice message processing, queue matching. SignBridge's live A–Z mode and personal sign matching need no Gemini key; Record & Translate and other Gemini features do (see docs/signbridge.md).
+**Not yet implemented (clearly labelled in the UI):** full continuous ASL translation, voice message processing, queue matching. SignBridge personal sign matching needs no Gemini key; Record & Translate and other Gemini features do (see docs/signbridge.md).
 
 ## Known limitations
 
