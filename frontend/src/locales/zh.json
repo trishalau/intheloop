@@ -376,7 +376,6 @@
       "repliesEmpty": "建议回复将显示在这里。",
       "copy": "复制",
       "export": "导出",
-      "phase5Notice": "转录、翻译和摘要将在第五阶段推出。文件选择与检查今天即可使用。",
       "process": "处理语音消息",
       "processingHint": "正在转录和分析您的语音消息…",
       "noSpeech": "此音频中未找到可理解的语音。",
@@ -421,7 +420,7 @@
       "addQuestion": "添加问题",
       "preferences": "沟通偏好",
       "captions": "实时字幕",
-      "captionsEmpty": "预约对话的字幕将在第五阶段显示。",
+      "captionsEmpty": "预约期间，字幕将显示在这里。",
       "typedResponse": "您的回复",
       "typedResponsePlaceholder": "输入您想说的话…",
       "summary": {
@@ -481,7 +480,7 @@
         "error": "麦克风不可用"
       },
       "transcription": "广播",
-      "transcriptionEmpty": "广播转录将在第五阶段显示。",
+      "transcriptionEmpty": "监听期间，广播内容将在这里转写。",
       "latestNumber": "最新叫号",
       "latestNumberEmpty": "—",
       "counter": "柜台",
@@ -490,8 +489,7 @@
       "matchWaiting": "等待您的号码",
       "matchCalled": "叫到您的号码了！",
       "history": "广播历史",
-      "historyEmpty": "广播将在第五阶段显示。",
-      "phase5Notice": "实时广播转录将在第五阶段推出。",
+      "historyEmpty": "识别到的广播将显示在这里。",
       "consent": "QueueSense 是辅助工具，并非保证检测的系统——也请留意显示屏。",
       "queue": "排队号"
     },
