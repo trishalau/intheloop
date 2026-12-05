@@ -83,19 +83,16 @@ continuous AI topic detection; translation display modes in
 TalkTogether (backend endpoint ready, UI in Phase 5 with VoiceBridge);
 Whisper fallback (Phase 5).
 
-## Phase 4 — SignBridge (complete)
+## Phase 4 — SignBridge (current implementation)
 
-**Delivered:** Record & Translate ASL recognition via Sign-Speak
-(server-side proxy with the SDK-verified schema: X-api-key, base64
-payload, BLOCKING + batch polling); video upload fallback; message
-composer with edit/undo/remove-last/copy/speak/share/full-screen/
-translation/AI-improve; honest unavailability without credentials;
-live-streaming documented as not implemented (client-key conflict).
-82 backend + 54 frontend tests; docs/signbridge.md.
-**Blocked:** live recognition testing until a SIGN_SPEAK_API_KEY is
-added to backend/.env.
+Live recognition offers a public A–Z fingerspelling model and user-recorded
+personal sign templates stored in the browser. Record & Translate samples
+video in the browser and sends downscaled frames to Gemini. Live recognition
+does not use Gemini; recorded recognition requires `GEMINI_API_KEY`.
+Continuous ASL translation is not implemented. Sign-Speak and Sensifai keys
+are not used. See `docs/signbridge.md`.
 
-## Phase 4 (original plan) — SignBridge
+### Original provider plan (historical; superseded)
 
 1. Register a Sensifai account, obtain an API key, measure real latency.
 2. Implement `SensifaiProvider` behind `POST /api/signs/recognise`

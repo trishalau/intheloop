@@ -66,22 +66,23 @@ def capabilities():
         "voice_message_process": False,  # Phase 5
         "appointment_summarise": False,  # Phase 5
         "queue_match": False,  # Phase 5
-        "sign_recognise": False,  # Phase 4 (ASL providers, see docs)
+        "sign_recognise": False,  # Phase 4 (Gemini ASL)
         "video_token": False,  # Phase 4
         "activity_store": False,  # requires accounts/DB (later phase)
         "settings_store": False,  # local storage in Phase 1
     }
-    from app.services.asl_service import get_asl_service
-
-    asl_status = get_asl_service().status()
-    features["sign_recognise"] = asl_status["available"]
+    features["sign_recognise"] = gemini.configured
 
     return ok(
         {
             "gemini": gemini.configured,
             "database": False,  # no remote DB wired yet
             "sound_model": sound_status,
-            "asl_provider": asl_status,
+            "asl_provider": {
+                "available": gemini.configured,
+                "provider": "gemini",
+                "model": gemini.model,
+            },
             "features": features,
         }
     )

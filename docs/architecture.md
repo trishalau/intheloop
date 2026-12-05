@@ -5,8 +5,8 @@ feasibility findings and known risks. Phase 2 added real YAMNet sound
 classification (HearHome) and the SignBridge ASL revision. Phase 3
 added the shared speech recognition engine, TalkTogether (live
 captions + Gemini Catch Me Up/Q&A) and the SpeakForMe three-mode
-communication experience. Phase 4 added SignBridge's ASL recognition
-(Record & Translate via the Sign-Speak provider, proxied server-side).
+communication experience. Phase 4 added experimental Gemini ASL recognition
+for recorded clips and sampled webcam frames; the backend keeps the API key.
 
 ## 1. System overview
 
@@ -151,9 +151,13 @@ AudioSet classes.
 ### 5.3 SignBridge (ASL dictation — REVISED Phase 2)
 
 Scope changed: the primary user signs **American Sign Language**, so
-SignBridge is now an ASL dictation and message composition assistant
-(video calling and BIM removed). Full research:
+SignBridge is an experimental ASL message composition demo (video calling and
+BIM removed). Current recognition uses Gemini for fingerspelled A–Z and six
+common signs.
+Historical provider research:
 `docs/asl_provider_research.md`.
+
+The provider comparisons below are historical and are not used by the app:
 
 - ✅ **Sensifai SignTalk selected as primary Phase 4 provider** — verified
   public API (POST v1/run, 1–12 webcam frames per call), self-service
@@ -210,8 +214,6 @@ SignBridge is now an ASL dictation and message composition assistant
   distinguish confirmed decisions from proposals.
 - **Phase 3:** `python-dotenv` finally wired into config (Phase 1
   oversight — `.env` was never loaded).
-- **Phase 4:** Sign-Speak REST recognition proxied server-side
-  (X-api-key, base64, BLOCKING + batch polling — schema verified from
-  their SDK source); the client never holds ASL credentials. Live
-  streaming deliberately not implemented (needs an embedded client
-  key).
+- **Phase 4 (updated):** Gemini handles recorded clips through locally sampled
+  image-frame requests and live demo samples through image-frame requests. The client never holds the
+  Gemini key. Full live ASL translation is not implemented.

@@ -1,22 +1,16 @@
 /**
  * Sign recognition service (SignBridge, Phase 4).
  *
- * ASL-to-text recognition runs through OUR backend proxy
- * (POST /api/signs/recognise), which holds the Sign-Speak API key
- * server-side and forwards recorded video. Two modes:
+ * Record & Translate uses the backend Gemini proxy. The API key remains
+ * server-side. Live A–Z and personal-sign recognition use LocalAslSession.
  *
- * - Record & Translate: MediaRecorder video clip → backend → provider.
- *   Fully implemented; available whenever the backend has credentials.
- * - Live Signing: NOT implemented — Sign-Speak's WebSocket streaming
- *   requires a client-side key path we deliberately avoid. Reported
- *   honestly as unavailable.
- *
+ * - Record & Translate: local keyframe sampling → one Gemini multimodal request.
  * No recognition results are ever simulated.
  */
 
 import { api } from './api'
 
-export type AslProviderId = 'sign-speak' | 'sensifai' | 'local'
+export type AslProviderId = 'gemini'
 
 export interface AslRecognitionResult {
   /** Final, committed text for this recognition segment. */
@@ -36,6 +30,7 @@ export interface AslCapabilities {
   provider: string
   model: string
   modes: { recorded_video: boolean; live_streaming: boolean }
+  gemini_live?: boolean
   error: string | null
 }
 
@@ -49,7 +44,70 @@ export interface RecogniseVideoResponse {
     confidence: number | null
     finished: boolean
   }[]
-  feedbackId?: string
+}
+
+const MAX_SAMPLED_FRAMES = 16
+const MAX_FRAME_WIDTH = 480
+
+/** Decode a local recording and send only a small set of compressed stills. */
+async function sampleSigningFrames(blob: Blob): Promise<string[]> {
+  const objectUrl = URL.createObjectURL(blob)
+  const video = document.createElement('video')
+  video.muted = true
+  video.preload = 'auto'
+  video.playsInline = true
+
+  try {
+    const metadata = new Promise<void>((resolve, reject) => {
+      video.onloadedmetadata = () => resolve()
+      video.onerror = () => reject(new Error('Could not read the recorded video.'))
+    })
+    video.src = objectUrl
+    await metadata
+    if (!Number.isFinite(video.duration) || video.duration <= 0) {
+      throw new Error('The recording has no readable video frames.')
+    }
+
+    const canvas = document.createElement('canvas')
+    const scale = Math.min(1, MAX_FRAME_WIDTH / video.videoWidth)
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale))
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale))
+    const context = canvas.getContext('2d', { alpha: false })
+    if (!context) throw new Error('Could not prepare the signing frames.')
+
+    const count = Math.min(MAX_SAMPLED_FRAMES, Math.max(1, Math.ceil(video.duration * 2)))
+    const frames: string[] = []
+    for (let index = 0; index < count; index += 1) {
+      // Spread samples across the whole recording, avoiding the final frame
+      // where seeking can fail in some browsers.
+      const time = count === 1 ? 0 : (video.duration * index) / count
+      if (Math.abs(video.currentTime - time) > 0.01) {
+        await new Promise<void>((resolve, reject) => {
+          const timeout = window.setTimeout(() => reject(new Error('Could not read the recorded video.')), 4000)
+          video.onseeked = () => {
+            window.clearTimeout(timeout)
+            resolve()
+          }
+          video.currentTime = time
+        })
+      } else if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+        await new Promise<void>((resolve, reject) => {
+          const timeout = window.setTimeout(() => reject(new Error('Could not read the recorded video.')), 4000)
+          video.onloadeddata = () => {
+            window.clearTimeout(timeout)
+            resolve()
+          }
+        })
+      }
+      context.drawImage(video, 0, 0, canvas.width, canvas.height)
+      frames.push(canvas.toDataURL('image/jpeg', 0.52).slice('data:image/jpeg;base64,'.length))
+    }
+    return frames
+  } finally {
+    video.removeAttribute('src')
+    video.load()
+    URL.revokeObjectURL(objectUrl)
+  }
 }
 
 type ResultListener = (result: AslRecognitionResult) => void
@@ -87,7 +145,7 @@ const signRecognitionService = {
       if (caps.available) {
         this.setStatus('ready', undefined)
       } else {
-        this.setStatus('unavailable', caps.error ?? 'ASL recognition is not configured on the server.')
+        this.setStatus('unavailable', caps.error ?? 'Gemini ASL recognition is not configured on the server.')
       }
       return caps
     } catch {
@@ -97,7 +155,7 @@ const signRecognitionService = {
     }
   },
 
-  /** Live streaming recognition — not implemented (honest). */
+  /** The webcam demo sends sampled frames; it is not a continuous video stream. */
   isLiveStreamingAvailable(): boolean {
     return this.capabilities?.modes?.live_streaming === true
   },
@@ -111,7 +169,13 @@ const signRecognitionService = {
     if (this.status !== 'ready' && this.status !== 'active') {
       throw new Error(this.unavailableReason)
     }
-    const response = await api.uploadFile<RecogniseVideoResponse>('/api/signs/recognise', blob, undefined, 'signing.webm')
+    const frames = await sampleSigningFrames(blob)
+    const response = await api.post<RecogniseVideoResponse>(
+      '/api/signs/recognise-frames',
+      { frames },
+      undefined,
+      75_000,
+    )
     const results: AslRecognitionResult[] = (response.segments ?? []).map((seg) => ({
       text: seg.text,
       confidence: seg.confidence ?? undefined,

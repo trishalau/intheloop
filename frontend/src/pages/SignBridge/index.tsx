@@ -11,6 +11,7 @@ import {
   Sparkles,
   Square,
   Languages,
+  Plus,
   Trash2,
   Undo2,
   Upload,
@@ -26,20 +27,40 @@ import textToSpeechService from '@/services/textToSpeechService'
 import { api } from '@/services/api'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader, CardContent } from '@/components/ui/Card'
-import { TextArea } from '@/components/ui/Input'
+import { TextArea, TextInput } from '@/components/ui/Input'
 import { Alert, EmptyState } from '@/components/ui/Feedback'
 import { StatusPill } from '@/components/shared/StatusPill'
 import { cn, copyToClipboard, formatDuration } from '@/utils/helpers'
+import { loadCustomSigns, saveCustomSigns, type CustomSign, type GestureSequence } from '@/services/signbridge/customSignModel'
+import type { LocalAslSession, LocalRecognitionMode } from '@/services/signbridge/localAslSession'
 
 type Mode = 'live' | 'record'
 
 type RecorderState = 'idle' | 'recording' | 'processing'
-
-const MAX_RECORDING_SECONDS = 60
+type LocalLiveState = 'idle' | 'loading' | 'listening'
 
 interface Segment {
   id: string
   text: string
+  kind: 'letter' | 'word'
+}
+
+const isAlphabetLetter = (text: string) => /^[A-Z]$/.test(text)
+
+const joinSegments = (items: Segment[]) => {
+  let result = ''
+  let previousKind: Segment['kind'] | null = null
+  for (const item of items) {
+    if (item.kind === 'letter') {
+      if (result && previousKind === 'word' && !result.endsWith(' ')) result += ' '
+      result += item.text
+    } else {
+      if (result && !result.endsWith(' ')) result += ' '
+      result += item.text
+    }
+    previousKind = item.kind
+  }
+  return result
 }
 
 export default function SignBridge() {
@@ -69,23 +90,31 @@ export default function SignBridge() {
   const [rewriteResult, setRewriteResult] = useState<string | null>(null)
   const [rewriting, setRewriting] = useState(false)
   const [aiAvailable, setAiAvailable] = useState(false)
+  const [liveState, setLiveState] = useState<LocalLiveState>('idle')
+  const [latestLocalLabel, setLatestLocalLabel] = useState('')
+  const [liveRecognitionMode, setLiveRecognitionMode] = useState<LocalRecognitionMode>('combined')
+  const [customSigns, setCustomSigns] = useState<CustomSign[]>(() => loadCustomSigns())
+  const [customSignFormOpen, setCustomSignFormOpen] = useState(false)
+  const [customSignLabel, setCustomSignLabel] = useState('')
+  const [trainingSamples, setTrainingSamples] = useState<GestureSequence[]>([])
+  const [capturingSample, setCapturingSample] = useState(false)
+  const [sampleProgress, setSampleProgress] = useState<{ elapsedMs: number; detectedFrames: number; handDetected: boolean } | null>(null)
+  const [customSignNotice, setCustomSignNotice] = useState<string | null>(null)
 
   // MediaRecorder machinery for Record & Translate.
   const recorderRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const liveGenerationRef = useRef(0)
+  const localSessionRef = useRef<LocalAslSession | null>(null)
 
   // Provider availability + Gemini (for translate/improve) on mount.
   useEffect(() => {
-    void signRecognitionService.checkAvailability().then(() => {
+    void signRecognitionService.checkAvailability().then((caps) => {
       setProviderStatus(signRecognitionService.status)
       setProviderReason(signRecognitionService.unavailableReason)
+      setAiAvailable(caps?.available === true)
     })
-    void api
-      .capabilities()
-      .then((caps) => setAiAvailable(caps.gemini === true))
-      .catch(() => setAiAvailable(false))
     return () => {
       signRecognitionService.reset()
     }
@@ -94,6 +123,10 @@ export default function SignBridge() {
   // Release the camera when leaving the module.
   useEffect(() => {
     return () => {
+      liveGenerationRef.current += 1
+      localSessionRef.current?.stop()
+      localSessionRef.current = null
+      if (timerRef.current) clearInterval(timerRef.current)
       cleanupRecorder()
       stop()
     }
@@ -102,9 +135,7 @@ export default function SignBridge() {
 
   const cleanupRecorder = () => {
     if (timerRef.current) clearInterval(timerRef.current)
-    if (autoStopRef.current) clearTimeout(autoStopRef.current)
     timerRef.current = null
-    autoStopRef.current = null
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {
       try {
         recorderRef.current.stop()
@@ -151,7 +182,9 @@ export default function SignBridge() {
     }
     chunksRef.current = []
     recorder.ondataavailable = (e) => {
-      if (e.data && e.data.size > 0) chunksRef.current.push(e.data)
+      if (e.data && e.data.size > 0) {
+        chunksRef.current.push(e.data)
+      }
     }
     recorder.onstop = () => {
       const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'video/webm' })
@@ -163,22 +196,150 @@ export default function SignBridge() {
     setRecorderState('recording')
     setRecordSeconds(0)
     timerRef.current = setInterval(() => setRecordSeconds((s) => s + 1), 1000)
-    autoStopRef.current = setTimeout(() => {
-      if (recorderRef.current?.state === 'recording') stopRecording()
-    }, MAX_RECORDING_SECONDS * 1000)
   }
 
   const stopRecording = () => {
     if (timerRef.current) clearInterval(timerRef.current)
-    if (autoStopRef.current) clearTimeout(autoStopRef.current)
     timerRef.current = null
-    autoStopRef.current = null
     if (recorderRef.current && recorderRef.current.state === 'recording') {
       try {
         recorderRef.current.stop()
       } catch {
         /* already stopping */
       }
+    }
+  }
+
+  const stopLocalLive = () => {
+    liveGenerationRef.current += 1
+    localSessionRef.current?.stop()
+    localSessionRef.current = null
+    if (timerRef.current) clearInterval(timerRef.current)
+    timerRef.current = null
+    setLiveState('idle')
+    setRecordSeconds(0)
+  }
+
+  const startLocalLive = async () => {
+    if (liveState !== 'idle') return
+    setRecogniseError(null)
+    setLatestLocalLabel('')
+    if (!cameraOn && !(await start())) return
+    const video = videoRef.current
+    if (!video) {
+      setRecogniseError(t('modules.sign-bridge.cameraUnavailable'))
+      return
+    }
+    const generation = ++liveGenerationRef.current
+    setLiveState('loading')
+    setRecordSeconds(0)
+    timerRef.current = setInterval(() => setRecordSeconds((seconds) => seconds + 1), 1000)
+    try {
+      const { LocalAslSession } = await import('@/services/signbridge/localAslSession')
+      const session = await LocalAslSession.create(
+        liveRecognitionMode,
+        customSigns,
+        ({ text, kind, confidence }) => {
+          if (generation !== liveGenerationRef.current) return
+          setLatestLocalLabel(`${text}${confidence ? ` · ${Math.round(confidence * 100)}%` : ''}`)
+          setRecognised((previous) => [...previous, { text, timestamp: new Date().toISOString(), interim: false }])
+          appendSegments([{ id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, text, kind }])
+          void textToSpeechService.speak(text.replaceAll('_', ' '), {
+            lang: 'en-US',
+            voiceURI: settings.ttsVoiceURI,
+            rate: settings.ttsRate,
+          }).catch(() => undefined)
+        },
+        (status, detail) => {
+          if (generation !== liveGenerationRef.current) return
+          if (status === 'error' && detail) setRecogniseError(detail)
+          if (status === 'listening') setLiveState('listening')
+        },
+      )
+      if (generation !== liveGenerationRef.current) {
+        session.stop()
+        return
+      }
+      localSessionRef.current = session
+      session.start(video)
+    } catch (error) {
+      if (generation === liveGenerationRef.current) {
+        if (timerRef.current) clearInterval(timerRef.current)
+        timerRef.current = null
+        setLiveState('idle')
+        setRecordSeconds(0)
+        setRecogniseError(error instanceof Error ? error.message : t('modules.sign-bridge.recognitionFailed'))
+      }
+    }
+  }
+
+  const selectLiveRecognitionMode = (nextMode: LocalRecognitionMode) => {
+    setLiveRecognitionMode(nextMode)
+    localSessionRef.current?.setMode(nextMode)
+  }
+
+  const recordCustomSignSample = async () => {
+    const label = customSignLabel.trim()
+    if (!label) {
+      setCustomSignNotice(t('modules.sign-bridge.customSignMissingName'))
+      return
+    }
+    if (customSigns.some((sign) => sign.label.toLocaleLowerCase() === label.toLocaleLowerCase())) {
+      setCustomSignNotice(t('modules.sign-bridge.customSignAlreadyExists'))
+      return
+    }
+    const session = localSessionRef.current
+    if (liveState !== 'listening' || !session) {
+      setCustomSignNotice(t('modules.sign-bridge.customSignRequiresListening'))
+      return
+    }
+    setCustomSignNotice(null)
+    setCapturingSample(true)
+    setSampleProgress({ elapsedMs: 0, detectedFrames: 0, handDetected: false })
+    try {
+      const sample = await session.recordExample(2800, setSampleProgress)
+      setTrainingSamples((previous) => [...previous, sample].slice(0, 3))
+    } catch (error) {
+      setCustomSignNotice(error instanceof Error ? error.message : t('modules.sign-bridge.recognitionFailed'))
+    } finally {
+      setCapturingSample(false)
+      setSampleProgress(null)
+    }
+  }
+
+  const saveCustomSign = () => {
+    const label = customSignLabel.trim()
+    if (!label || trainingSamples.length !== 3) return
+    const sign: CustomSign = {
+      id: `custom-${Date.now()}`,
+      label,
+      samples: trainingSamples,
+      createdAt: new Date().toISOString(),
+    }
+    const updated = [...customSigns, sign]
+    try {
+      saveCustomSigns(updated)
+      setCustomSigns(updated)
+      localSessionRef.current?.setCustomSigns(updated)
+      selectLiveRecognitionMode('combined')
+      setCustomSignLabel('')
+      setTrainingSamples([])
+      setCustomSignFormOpen(false)
+      setCustomSignNotice(t('modules.sign-bridge.customSignSaved'))
+    } catch (error) {
+      setCustomSignNotice(error instanceof Error ? error.message : t('modules.sign-bridge.recognitionFailed'))
+    }
+  }
+
+  const deleteCustomSign = (id: string) => {
+    const updated = customSigns.filter((sign) => sign.id !== id)
+    try {
+      saveCustomSigns(updated)
+      setCustomSigns(updated)
+      localSessionRef.current?.setCustomSigns(updated)
+      setCustomSignNotice(t('modules.sign-bridge.customSignDeleted'))
+    } catch (error) {
+      setCustomSignNotice(error instanceof Error ? error.message : t('modules.sign-bridge.recognitionFailed'))
     }
   }
 
@@ -189,7 +350,11 @@ export default function SignBridge() {
       const results = await signRecognitionService.recogniseVideo(blob)
       if (results.length > 0) {
         setRecognised((prev) => [...prev, ...results])
-        appendSegments(results.map((r) => ({ id: `seg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, text: r.text })))
+        appendSegments(results.map((r) => ({
+          id: `seg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          text: r.text,
+          kind: isAlphabetLetter(r.text) ? 'letter' : 'word',
+        })))
       } else {
         setRecogniseError(t('modules.sign-bridge.noSignsRecognised'))
       }
@@ -210,16 +375,12 @@ export default function SignBridge() {
   }
 
   const uploadVideo = async (file: File) => {
-    if (file.size > 60 * 1024 * 1024) {
-      setRecogniseError(t('modules.sign-bridge.videoTooLarge'))
-      return
-    }
     await submitForRecognition(file)
   }
 
   // -- Message composer ---------------------------------------------------------
 
-  const composedMessage = () => message || segments.map((s) => s.text).join(' ')
+  const composedMessage = () => message || joinSegments(segments)
 
   const pushHistory = () => {
     setMessageHistory((prev) => [...prev.slice(-9), message])
@@ -229,7 +390,7 @@ export default function SignBridge() {
     // Recognised segments append below any manual edits without overwriting
     // them: once the user edits, the message field is the source of truth.
     if (message.trim()) {
-      const addition = newSegments.map((s) => s.text).join(' ')
+      const addition = joinSegments(newSegments)
       pushHistory()
       setMessage((prev) => (prev.trim() ? `${prev} ${addition}` : addition))
     } else {
@@ -244,6 +405,19 @@ export default function SignBridge() {
       return
     }
     setSegments((prev) => prev.slice(0, -1))
+  }
+
+  const addSpace = () => {
+    if (message.trim()) {
+      pushHistory()
+      setMessage((previous) => `${previous.trimEnd()} `)
+    } else {
+      setSegments((previous) => [...previous, {
+        id: `space-${Date.now()}`,
+        text: ' ',
+        kind: 'letter',
+      }])
+    }
   }
 
   const undoEdit = () => {
@@ -387,7 +561,7 @@ export default function SignBridge() {
         </div>
       </div>
 
-      {!providerReady && (
+      {mode === 'record' && !providerReady && (
         <Alert tone="warning">
           <p>{t('modules.sign-bridge.providerUnavailable')}</p>
           <p className="mt-1 text-sm">{providerReason}</p>
@@ -406,7 +580,10 @@ export default function SignBridge() {
             key={key}
             role="tab"
             aria-selected={mode === key}
-            onClick={() => setMode(key)}
+            onClick={() => {
+              if (key !== 'live' && liveState !== 'idle') stopLocalLive()
+              setMode(key)
+            }}
             className={cn(
               'flex items-center justify-center gap-2 rounded-2xl px-3 py-3.5 font-bold tap-target transition-colors border-2',
               mode === key ? 'bg-mint-soft border-purple-deep text-ink' : 'bg-surface border-transparent text-ink-soft hover:text-ink',
@@ -419,8 +596,109 @@ export default function SignBridge() {
       </div>
 
       {mode === 'live' && (
+        <>
+          <Alert tone="info">
+            <p>{t('modules.sign-bridge.localLiveIntro')}</p>
+            <p className="mt-1 text-sm">{t('modules.sign-bridge.localLivePrivacy')}</p>
+            <p className="mt-1 text-sm">{t('modules.sign-bridge.spellSequenceHint')}</p>
+          </Alert>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t('modules.sign-bridge.liveRecognitionMode')}>
+            {(['spelling', 'combined'] as const).map((recognitionMode) => (
+              <Button
+                key={recognitionMode}
+                size="sm"
+                variant={liveRecognitionMode === recognitionMode ? 'primary' : 'secondary'}
+                onClick={() => selectLiveRecognitionMode(recognitionMode)}
+                disabled={liveState === 'loading'}
+                aria-pressed={liveRecognitionMode === recognitionMode}
+              >
+                {recognitionMode === 'spelling'
+                  ? t('modules.sign-bridge.liveSpellingMode')
+                  : `${t('modules.sign-bridge.liveCombinedMode')} (${customSigns.length})`}
+              </Button>
+            ))}
+          </div>
+          <p className="text-sm text-ink-soft">{t('modules.sign-bridge.spellSequenceHint')}</p>
+          <Card>
+            <CardHeader
+              title={t('modules.sign-bridge.mySignsTitle')}
+              description={t('modules.sign-bridge.mySignsHint')}
+              icon={<Hand size={19} aria-hidden="true" className="text-purple-deep" />}
+              actions={(
+                <Button size="sm" variant="secondary" onClick={() => {
+                  setCustomSignFormOpen((open) => !open)
+                  setCustomSignNotice(null)
+                }}>
+                  <Plus size={16} aria-hidden="true" />
+                  {t('modules.sign-bridge.addCustomSign')}
+                </Button>
+              )}
+            />
+            <CardContent className="space-y-3">
+              {customSignNotice && <p className="text-sm text-ink-soft" aria-live="polite">{customSignNotice}</p>}
+              {customSigns.length === 0 && (
+                <p className="text-sm text-ink-soft">{t('modules.sign-bridge.noCustomSigns')}</p>
+              )}
+              {customSigns.map((sign) => (
+                <div key={sign.id} className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3 py-2">
+                  <div>
+                    <p className="font-semibold">{sign.label}</p>
+                    <p className="text-xs text-ink-soft">{sign.samples.length} {t('modules.sign-bridge.sampleLabel').toLocaleLowerCase()}</p>
+                  </div>
+                  <Button size="sm" variant="secondary" onClick={() => deleteCustomSign(sign.id)} aria-label={`${t('modules.sign-bridge.deleteCustomSign')}: ${sign.label}`}>
+                    <Trash2 size={16} aria-hidden="true" />
+                  </Button>
+                </div>
+              ))}
+              {customSignFormOpen && (
+                <div className="space-y-3 rounded-xl border border-ink/10 p-3">
+                  <TextInput
+                    value={customSignLabel}
+                    onChange={(event) => setCustomSignLabel(event.target.value)}
+                    placeholder={t('modules.sign-bridge.customSignPlaceholder')}
+                    aria-label={t('modules.sign-bridge.customSignName')}
+                    maxLength={40}
+                    disabled={capturingSample || trainingSamples.length > 0}
+                  />
+                  <p className="text-sm text-ink-soft">{t('modules.sign-bridge.customSignTrainingHint')}</p>
+                  <p className="text-sm font-semibold" aria-live="polite">
+                    {t('modules.sign-bridge.sampleLabel')}: {trainingSamples.length}/3
+                  </p>
+                  {capturingSample && sampleProgress && (
+                    <p className="text-sm text-ink-soft" role="status" aria-live="polite">
+                      {t('modules.sign-bridge.recordingSignSample')} {((sampleProgress.elapsedMs / 1000)).toFixed(1)}s · {sampleProgress.detectedFrames} {t('modules.sign-bridge.customSignHandFrames')} · {t(sampleProgress.handDetected ? 'modules.sign-bridge.customSignHandDetected' : 'modules.sign-bridge.customSignHandMissing')}
+                    </p>
+                  )}
+                  {liveState === 'idle' ? (
+                    <Button size="sm" onClick={() => void startLocalLive()}>
+                      <Hand size={16} aria-hidden="true" />
+                      {t('modules.sign-bridge.startLiveForTraining')}
+                    </Button>
+                  ) : (
+                    <Button size="sm" onClick={() => void recordCustomSignSample()} disabled={liveState !== 'listening' || capturingSample || trainingSamples.length >= 3}>
+                      <Circle size={14} className={capturingSample ? 'fill-red-500 text-red-500' : undefined} aria-hidden="true" />
+                      {capturingSample ? t('modules.sign-bridge.recordingSignSample') : t('modules.sign-bridge.recordSignSample')}
+                    </Button>
+                  )}
+                  {trainingSamples.length === 3 && (
+                    <Button size="sm" variant="secondary" onClick={saveCustomSign}>
+                      {t('modules.sign-bridge.saveCustomSign')}
+                    </Button>
+                  )}
+                  {trainingSamples.length > 0 && (
+                    <Button size="sm" variant="secondary" onClick={() => setTrainingSamples([])} disabled={capturingSample}>
+                      {t('modules.sign-bridge.clearSamples')}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
+      {mode === 'record' && (
         <Alert tone="info">
-          <p>{t('modules.sign-bridge.liveUnavailable')}</p>
+          <p>{t('modules.sign-bridge.geminiRecordIntro')}</p>
         </Alert>
       )}
 
@@ -434,8 +712,21 @@ export default function SignBridge() {
               <StatusPill state={cameraOn ? 'on' : cameraState === 'denied' ? 'error' : 'off'}>
                 {cameraOn ? t('modules.sign-bridge.cameraOn') : t('modules.sign-bridge.cameraOff')}
               </StatusPill>
-              <StatusPill state={statusPill.state} pulse={recorderState === 'recording'}>
-                {statusPill.label}
+              <StatusPill
+                state={mode === 'live'
+                  ? liveState === 'listening'
+                    ? 'on'
+                    : liveState === 'loading' ? 'off' : 'off'
+                  : statusPill.state}
+                pulse={recorderState === 'recording' || liveState === 'listening'}
+              >
+                {mode === 'live'
+                  ? liveState === 'loading'
+                    ? t('modules.sign-bridge.localLoading')
+                    : liveState === 'listening'
+                      ? t('modules.sign-bridge.localListening')
+                      : t('modules.sign-bridge.localReady')
+                  : statusPill.label}
               </StatusPill>
             </div>
           }
@@ -464,10 +755,10 @@ export default function SignBridge() {
                 {t('modules.sign-bridge.framingHint')}
               </div>
             )}
-            {recorderState === 'recording' && (
+            {(recorderState === 'recording' || liveState !== 'idle') && (
               <div className="absolute top-3 right-3 flex items-center gap-2 rounded-lg bg-black/60 px-3 py-1.5 text-sm text-white" role="status">
                 <Circle size={10} className="fill-red-500 text-red-500" aria-hidden="true" />
-                {formatDuration(recordSeconds)} / {MAX_RECORDING_SECONDS}s
+                {formatDuration(recordSeconds)}
               </div>
             )}
           </div>
@@ -497,6 +788,23 @@ export default function SignBridge() {
                 />
               </>
             )}
+            {mode === 'live' && liveState === 'idle' && (
+              <Button size="lg" onClick={() => void startLocalLive()}>
+                <Hand size={18} aria-hidden="true" />
+                {t('modules.sign-bridge.startLocalLive')}
+              </Button>
+            )}
+            {mode === 'live' && liveState !== 'idle' && (
+              <Button size="lg" variant="danger" onClick={stopLocalLive}>
+                <Square size={18} aria-hidden="true" />
+                {t('modules.sign-bridge.stopLocalLive')}
+              </Button>
+            )}
+            {mode === 'live' && latestLocalLabel && (
+              <p className="self-center text-sm text-ink-soft" aria-live="polite">
+                {t('modules.sign-bridge.latestGuess')}: <strong>{latestLocalLabel}</strong>
+              </p>
+            )}
             {recorderState === 'recording' && (
               <Button size="lg" variant="danger" onClick={stopRecording}>
                 <Square size={18} aria-hidden="true" />
@@ -508,11 +816,11 @@ export default function SignBridge() {
             )}
             {cameraOn ? (
               <>
-                <Button size="lg" variant="secondary" onClick={stop} disabled={recorderState !== 'idle'}>
+                <Button size="lg" variant="secondary" onClick={stop} disabled={recorderState !== 'idle' || liveState !== 'idle'}>
                   <CameraOff size={18} aria-hidden="true" />
                   {t('modules.sign-bridge.cameraOff')}
                 </Button>
-                <Button size="lg" variant="secondary" onClick={() => void flip()} disabled={recorderState !== 'idle'}>
+                <Button size="lg" variant="secondary" onClick={() => void flip()} disabled={recorderState !== 'idle' || liveState !== 'idle'}>
                   <Camera size={18} aria-hidden="true" />
                   <span className="sr-only sm:not-sr-only">{t('modules.sign-bridge.flipCamera')}</span>
                 </Button>
@@ -560,7 +868,7 @@ export default function SignBridge() {
         <CardContent>
           <TextArea
             rows={4}
-            value={message || segments.map((s) => s.text).join(' ')}
+            value={message || joinSegments(segments)}
             onChange={(e) => onEditMessage(e.target.value)}
             placeholder={t('modules.sign-bridge.composerPlaceholder')}
             aria-label={t('modules.sign-bridge.composer')}
@@ -575,6 +883,9 @@ export default function SignBridge() {
             <Button variant="secondary" onClick={removeLastSegment} disabled={segments.length === 0 && !message.trim()}>
               <Undo2 size={18} aria-hidden="true" />
               {t('modules.sign-bridge.removeLast')}
+            </Button>
+            <Button variant="secondary" onClick={addSpace} disabled={!composedMessage().trim()}>
+              {t('modules.sign-bridge.addSpace')}
             </Button>
             <Button variant="secondary" onClick={undoEdit} disabled={messageHistory.length === 0}>
               <Trash2 size={18} aria-hidden="true" className="rotate-180" />

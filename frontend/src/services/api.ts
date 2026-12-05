@@ -102,8 +102,8 @@ export const api = {
     return body.data ?? { gemini: false, database: false, features: {} }
   },
 
-  post<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-    return request<Envelope<T> | T>(path, { method: 'POST', body, signal }).then((response) => {
+  post<T>(path: string, body?: unknown, signal?: AbortSignal, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
+    return request<Envelope<T> | T>(path, { method: 'POST', body, signal, timeoutMs }).then((response) => {
       if (response && typeof response === 'object' && 'status' in response && 'data' in response) {
         return response.data as T
       }
@@ -111,11 +111,11 @@ export const api = {
     })
   },
 
-  async uploadFile<T>(path: string, file: File | Blob, signal?: AbortSignal, filename?: string): Promise<T> {
+  async uploadFile<T>(path: string, file: File | Blob, signal?: AbortSignal, filename?: string, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
     const form = new FormData()
     const name = filename ?? (file instanceof File ? file.name : 'chunk.webm')
     form.append('file', file, name)
-    const body = await request<Envelope<T>>(path, { method: 'POST', body: form, isFile: true, signal })
+    const body = await request<Envelope<T>>(path, { method: 'POST', body: form, isFile: true, signal, timeoutMs })
     return body.data as T
   },
 

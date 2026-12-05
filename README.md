@@ -35,7 +35,7 @@ Existing tools are fragmented, technical and rarely multilingual. InTheLoop brin
 | --- | --- | --- |
 | **HearHome** | Environmental sound awareness — make sounds around you visible | 2 |
 | **TalkTogether** | Inclusive conversations with live captions and AI summaries | 3 ✅ |
-| **SignBridge** | ASL dictation — record signing video, get English text, compose and share messages | 4 ✅ |
+| **SignBridge** | ASL live word-sign recognition and A–Z fingerspelling, plus recorded-video translation | 4 ✅ |
 | **SpeakForMe** | Two-way communication: type-to-speech with quick phrases | 3 ✅ |
 | **VoiceBridge** | Understand voice messages: transcription, translation, summaries | 5 |
 | **ClearVisit** | Navigate appointments with accessible communication | 5 |
@@ -106,11 +106,10 @@ python run.py               # backend  → http://localhost:8000
 | `APP_ENV` | backend | `development` / `test` / `production` |
 | `PORT` | backend | Listen port (default 8000) |
 | `SECRET_KEY` | backend | Set a random value in production |
-| `GEMINI_API_KEY` | backend | Enables AI features: Catch Me Up, Q&A, translation, writing help |
+| `GEMINI_API_KEY` | backend | Enables Gemini features, including SignBridge Record & Translate |
 | `GEMINI_MODEL` | backend | Defaults to `gemini-4-hydrogen (with automatic fallback to 4-neon / 2.5-flash)` |
 | `FRONTEND_URL` | backend | Allowed CORS origin |
 | `SUPABASE_*` | backend | Unused so far; backend starts without them |
-| `SIGN_SPEAK_API_KEY` | backend | ASL recognition (Record & Translate) — get a key at client.sign-speak.com |
 
 Never commit real credentials. `.env` files are gitignored.
 
@@ -132,7 +131,7 @@ Phases 1–2 run fully without a remote database (guest mode, local storage only
 - **TalkTogether — live conversation accessibility:** real-time captions with selectable English (US), Bahasa Melayu, Mandarin and Cantonese recognition locales (browser Web Speech API; browser support varies), plus Mix mode using Gemini Live Transcribe for automatic English/Malay/Mandarin/Cantonese detection and code-switching. Mix streams microphone audio to Gemini; timestamped transcripts, manually assigned speaker labels, keyword/name highlighting, question and date detection, typed responses spoken aloud, Catch Me Up summaries and grounded Q&A via Gemini (needs `GEMINI_API_KEY`), transcript export.
 - **SpeakForMe — three communication modes:** Speak a Message (TTS + writing help + full-screen cards), Two-Way Conversation (typed messages spoken, verbal replies transcribed live on one device), Quick Phrases (6 preset categories + personal phrase library with search, favourites, editing — EN/MS/ZH).
 - **HearHome — real environmental sound recognition:** live microphone → 1-second chunks → backend YAMNet inference → 15 sound categories (doorbell, knocking, phone, alarm, dog, cat, water, speech…) → accessible visual notifications with vibration, sound history, and per-category enable/disable preferences. Confidence filtering, temporal smoothing and duplicate suppression included.
-- **SignBridge — ASL recognition (Record & Translate):** camera + framing guidance, record a signing video (≤60 s) or upload one, proxy to the Sign-Speak ASL provider via the backend, recognised text flows into a full message composer (edit / undo / remove-last / copy / speak / share / full-screen card / translation / AI improve). Live streaming mode documented as not implemented (client-key architecture). Recognition honestly unavailable until `SIGN_SPEAK_API_KEY` is configured.
+- **SignBridge — experimental ASL recognition:** live mode spells A–Z or recognizes personal sample-based signs saved in the browser. Record & Translate samples video frames and uses Gemini through the backend (`GEMINI_API_KEY`). It is not a full ASL translator.
 - Browser text-to-speech, preset phrases with copy + speak, full-screen display (SpeakForMe, dashboard).
 - Audio file selection with type/size validation (VoiceBridge).
 - Appointment notes/questions with local persistence (ClearVisit).
@@ -140,7 +139,7 @@ Phases 1–2 run fully without a remote database (guest mode, local storage only
 - Flask backend: health/config/capabilities endpoints, `POST /api/audio/classify` (real YAMNet inference, in-memory WebM/opus decoding via PyAV), honest 501s for future routes, Gemini service foundation.
 - 54 frontend tests and 82 backend tests, all passing; production build succeeds.
 
-**Not yet implemented (clearly labelled in the UI):** live ASL streaming, voice message processing, queue matching. AI features need `GEMINI_API_KEY`; ASL recognition needs `SIGN_SPEAK_API_KEY` (see docs/signbridge.md) — everything else works without either.
+**Not yet implemented (clearly labelled in the UI):** full continuous ASL translation, voice message processing, queue matching. SignBridge's live A–Z mode and personal sign matching need no Gemini key; Record & Translate and other Gemini features do (see docs/signbridge.md).
 
 ## Known limitations
 
@@ -150,7 +149,6 @@ Phases 1–2 run fully without a remote database (guest mode, local storage only
 - Mix mode requires a configured `GEMINI_API_KEY` and an internet connection. Gemini Live Transcribe supports multilingual code-switching; single-language choices continue to use the browser Web Speech API.
 - YAMNet confidence thresholds are starting points — tune with real household sounds.
 - Browser background listening for HearHome is throttled on mobile; the UI reflects the interrupted state.
-- ASL recognition is not connected until Phase 4; Sensifai latency is unverified (see docs/asl_provider_research.md).
 - No offline capability yet beyond what the browser caches.
 
 ## Development roadmap

@@ -32,12 +32,6 @@ class BaseConfig:
     SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
     SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
 
-    # ASL recognition providers (Phase 4)
-    ASL_PROVIDER = os.environ.get("ASL_PROVIDER", "")
-    SIGN_SPEAK_API_KEY = os.environ.get("SIGN_SPEAK_API_KEY", "")
-    SIGN_SPEAK_MODEL = os.environ.get("SIGN_SPEAK_MODEL", "SLR.2.sm")
-    SENSIFAI_API_KEY = os.environ.get("SENSIFAI_API_KEY", "")
-
     # Uploads
     MAX_CONTENT_LENGTH = 25 * 1024 * 1024  # 25 MB request cap
 

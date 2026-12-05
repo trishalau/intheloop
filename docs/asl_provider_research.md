@@ -1,4 +1,7 @@
-# ASL Provider Research (Phase 2)
+# Historical ASL Provider Research (Phase 2)
+
+> Reference only: the current app uses Gemini for SignBridge. Sign-Speak and
+> Sensifai are no longer called by the app.
 
 Scope change (Phase 2): SignBridge is now an **American Sign Language
 (ASL) dictation and message composition assistant** — the user signs,
@@ -171,3 +174,4 @@ SignBridge reports recognition as "not connected".
   messages need chunked calls; UX to be designed in Phase 4.
 - Sign-Speak licensing (SDK has no licence file) must be resolved before
   any use of its React SDK.
+

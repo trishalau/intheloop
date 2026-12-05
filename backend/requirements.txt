@@ -5,6 +5,7 @@ flask==3.1.2
 flask-cors==6.0.1
 python-dotenv==1.1.1
 requests==2.32.5
+xgboost==3.1.2            # Local A–Z ASL fingerspelling classifier
 
 # Sound classification (HearHome, Phase 2)
 tensorflow==2.22.0          # Python 3.13 support; CPU-only inference
@@ -22,4 +23,3 @@ pytest==8.4.2
 # openai-whisper or faster-whisper   (Phase 3: transcription)
 # google-generativeai                (Phase 3+: optional Gemini SDK)
 # supabase                           (when accounts/DB land)
-# sign-speak SDK / web client        (Phase 4: ASL recognition — see docs/asl_provider_research.md)

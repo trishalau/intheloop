@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prepare:signbridge-assets": "node scripts/fetch-signbridge-assets.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "^1.2.3",
     "clsx": "^2.1.1",
     "lucide-react": "^1.85.0",
     "react": "^19.3.1",

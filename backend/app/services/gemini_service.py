@@ -18,13 +18,15 @@ _TIMEOUT_BUFFER_SECONDS = 5
 
 # Model fallback chain (tried in order on 404/429/503). Model availability
 # varies by account tier and deprecation over time — the configured model is
-# always tried first, then these known-good text models.
+# always tried first, then multimodal-capable fallback models.
 MODEL_FALLBACK_CHAIN = [
     "gemini-4-hydrogen",
     "gemini-4-neon",
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
 ]
+ASL_LIVE_MODEL = "gemini-3.5-flash-lite"
+ASL_LIVE_FALLBACK_MODELS = ["gemini-3.8-flash"]
 
 
 class GeminiService:
@@ -137,6 +139,122 @@ class GeminiService:
                 logger.warning("gemini request to %s failed (%s)", model, type(exc).__name__)
                 last_error = RuntimeError(f"Gemini request to {model} failed ({type(exc).__name__})")
         raise last_error or RuntimeError("Gemini request failed")
+
+    def recognize_asl_frames(self, frames: list[str], previous_label: str | None = None) -> str:
+        """Classify a short ordered sequence of base64 JPEG frames for the demo."""
+        if not self._configured:
+            raise RuntimeError("Gemini is not configured")
+
+        prompt = (
+            "You are an experimental ASL demo, not a certified interpreter. "
+            "The following JPEG images are ordered webcam frames from one short signing movement. "
+            "Recognize one clear ASL fingerspelled letter A-Z, or one clearly visible sign as a "
+            "short English gloss such as HELLO or THANK YOU. Include J and Z only when their "
+            "movement is visible. Do not mistake a handshape inside a sign for fingerspelling. "
+            "The previous emitted token was "
+            f"{previous_label or 'NONE'}. If the same handshape is merely being held, set newSign "
+            "to false and label UNCERTAIN. If the signer clearly forms a new sign, set newSign "
+            "to true, including when a letter repeats after a visible reset. If unclear, set label "
+            "to UNCERTAIN and newSign to false. Do not infer from context. Reply with JSON only, "
+            "exactly {\"label\":\"A\",\"newSign\":true}; label must be one uppercase letter, "
+            "a short uppercase English gloss of up to five words, or UNCERTAIN."
+        )
+        parts = [{"text": prompt}]
+        parts.extend(
+            {"inline_data": {"mime_type": "image/jpeg", "data": frame}}
+            for frame in frames
+        )
+        body = {"contents": [{"role": "user", "parts": parts}]}
+
+        # Live requests use a fast model. Try one different vision model if
+        # this one is temporarily unavailable or has its own rate limit.
+        model_chain = [ASL_LIVE_MODEL, *ASL_LIVE_FALLBACK_MODELS]
+        last_status: int | None = None
+        for model in model_chain:
+            try:
+                response = requests.post(
+                    self._endpoint(f"models/{model}:generateContent"),
+                    params={"key": self.api_key},
+                    json=body,
+                    timeout=18,
+                )
+                if response.status_code in (404, 429, 503):
+                    logger.warning("Gemini ASL live model %s returned HTTP %s", model, response.status_code)
+                    last_status = response.status_code
+                    continue
+                if response.status_code >= 400:
+                    logger.warning("Gemini ASL live model %s returned HTTP %s", model, response.status_code)
+                    raise RuntimeError(f"Gemini live request failed (HTTP {response.status_code})")
+                payload = response.json()
+                candidates = payload.get("candidates", [])
+                text = "".join(
+                    part.get("text", "")
+                    for candidate in candidates
+                    for part in candidate.get("content", {}).get("parts", [])
+                ).strip()
+                if not text:
+                    finish_reason = candidates[0].get("finishReason", "unknown") if candidates else "no-candidate"
+                    logger.warning("Gemini ASL live model returned no text (finish reason: %s)", finish_reason)
+                    raise RuntimeError(f"Gemini returned no recognition (finish reason: {finish_reason})")
+                return text
+            except requests.Timeout as exc:
+                logger.warning("Gemini ASL live model %s timed out", model)
+                raise RuntimeError("Gemini live request timed out") from exc
+            except requests.RequestException as exc:
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                logger.warning("Gemini ASL live request failed (%s, HTTP %s)", type(exc).__name__, status)
+                raise RuntimeError(f"Gemini live request failed (HTTP {status or 'network'})") from exc
+        raise RuntimeError(f"Gemini live request failed (HTTP {last_status or 'unknown'})")
+
+    def recognize_asl_sequence(self, frames: list[str]) -> str:
+        """Classify ordered JPEG samples from a recorded ASL clip in one request."""
+        if not self._configured:
+            raise RuntimeError("Gemini is not configured")
+        if not frames:
+            raise ValueError("No image frames provided")
+
+        prompt = (
+            "You are an experimental ASL demo recognizer, not a certified interpreter. "
+            "These are ordered still frames sampled from one short signing clip. Recognize clear "
+            "ASL fingerspelling letters A-Z in order, and clearly recognizable ASL signs as short "
+            "English glosses (for example HELLO, THANK YOU, PLEASE, YES, NO, HELP). Consecutive "
+            "frames may show one held letter or sign: output it once, not once per frame. Emit a "
+            "repeated letter only if the signer visibly releases or resets between handshapes. Use "
+            "changes across frames for moving letters J and Z. Do not describe individual handshapes "
+            "as signs. Do not guess from context or invent letters or words; skip anything unclear. "
+            "Return JSON only, for example {\"labels\":[\"H\",\"I\",\"HELLO\"]}. Use short "
+            "uppercase English words for signs and one uppercase letter per fingerspelled letter. "
+            "Return {\"labels\":[]} if nothing is clear."
+        )
+        parts = [{"text": prompt}]
+        parts.extend(
+            {"inline_data": {"mime_type": "image/jpeg", "data": frame}}
+            for frame in frames
+        )
+        body = {"contents": [{"role": "user", "parts": parts}]}
+        last_error: Exception | None = None
+        for model in self._model_chain():
+            try:
+                response = requests.post(
+                    self._endpoint(f"models/{model}:generateContent"),
+                    params={"key": self.api_key},
+                    json=body,
+                    timeout=max(self.timeout_seconds + _TIMEOUT_BUFFER_SECONDS, 45),
+                )
+                if response.status_code in (404, 429, 503):
+                    last_error = RuntimeError(f"Gemini model {model} unavailable (HTTP {response.status_code})")
+                    continue
+                response.raise_for_status()
+                payload = response.json()
+                return "".join(
+                    part.get("text", "")
+                    for candidate in payload["candidates"]
+                    for part in candidate["content"]["parts"]
+                ).strip()
+            except requests.RequestException as exc:
+                logger.warning("Gemini ASL sequence request to %s failed (%s)", model, type(exc).__name__)
+                last_error = RuntimeError(f"Gemini ASL request to {model} failed ({type(exc).__name__})")
+        raise last_error or RuntimeError("Gemini ASL request failed")
 
     def _model_chain(self) -> list[str]:
         """The configured model first, then known fallbacks."""
