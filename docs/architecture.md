@@ -152,8 +152,10 @@ AudioSet classes.
 
 Scope changed: the primary user signs **American Sign Language**, so
 SignBridge is an experimental ASL message composition demo (video calling and
-BIM removed). Current recognition uses Gemini for fingerspelled A–Z and six
-common signs.
+BIM removed). Current live recognition uses a local MediaPipe landmark pipeline
+and Random Forest classifier for ASL fingerspelled A–Z, alongside browser-local
+sample matching for personal signs. Gemini remains available for recorded
+video frame recognition.
 Historical provider research:
 `docs/asl_provider_research.md`.
 
