@@ -23,3 +23,6 @@ pytest==8.4.2
 # openai-whisper or faster-whisper   (Phase 3: transcription)
 # google-generativeai                (Phase 3+: optional Gemini SDK)
 # supabase                           (when accounts/DB land)
+
+# Production WSGI server
+gunicorn==23.0.0

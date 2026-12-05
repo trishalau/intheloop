@@ -1,0 +1,15 @@
+{
+  "name": "intheloop.",
+  "short_name": "intheloop.",
+  "description": "Everyone deserves to be in the loop. An AI-powered accessibility companion for deaf and hard-of-hearing individuals.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#7250A8",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
