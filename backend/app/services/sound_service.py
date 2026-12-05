@@ -21,16 +21,19 @@ TFHUB_CACHE = os.path.join(MODEL_DIR, "tfhub_cache")
 
 # YAMNet expects mono 16 kHz float32 waveforms.
 TARGET_SAMPLE_RATE = 16_000
-# Cap incoming audio length to keep inference bounded (~1.5 s of audio
-# is one 0.96 s window + hop; longer clips still work but cost more).
-MAX_AUDIO_SECONDS = 10.0
+# Cap incoming audio length to keep inference bounded while retaining a full
+# timer/ringtone sample, which may include several seconds before its alert.
+MAX_AUDIO_SECONDS = 15.0
 
 # Default inference score threshold: below this, we report "uncertain"
 # rather than a category. Knock has a separate transient-aware threshold below.
 DEFAULT_MIN_SCORE = 0.20
 # Short door sounds may occupy only part of one YAMNet frame, so use peak
 # frame scores and lower category-specific thresholds.
-CATEGORY_MIN_SCORES = {"knock": 0.12, "doorbell": 0.12}
+CATEGORY_MIN_SCORES = {"knock": 0.12, "doorbell": 0.12, "phone": 0.10, "timer": 0.05}
+TIMER_CLOCK_MIN_SCORE = 0.015
+TIMER_ALARM_MIN_SCORE = 0.05
+TIMER_RINGTONE_MAX_SCORE = 0.10
 
 
 def _looks_like_chime(waveform, sample_rate: int) -> bool:
@@ -111,10 +114,14 @@ CATEGORY_LABELS: dict[str, list[str]] = {
     "doorbell": ["Doorbell"],
     "knock": ["Knock", "Door"],
     # Phones and devices
-    "phone": ["Telephone", "Telephone bell ringing", "Ringtone", "Telephone dialing, DTMF", "Dial tone", "Busy signal"],
+    # Keep phone events specific to ringtone evidence. Generic telephone
+    # sounds also occur in timer and electronic alert recordings.
+    "phone": ["Ringtone"],
+    # YAMNet has a distinct Alarm clock class; keep it separate from phones
+    # and general alarms so clock/timer alerts can be logged clearly.
+    "timer": ["Alarm clock"],
     "alarm": [
         "Alarm",
-        "Alarm clock",
         "Buzzer",
         "Smoke detector, smoke alarm",
         "Fire alarm",
@@ -153,16 +160,14 @@ CATEGORY_LABELS: dict[str, list[str]] = {
     # Outdoor sounds
     "vehicle_horn": ["Vehicle horn, car horn, honking", "Air horn, truck horn", "Train horn", "Bicycle bell"],
     "rain": ["Rain", "Raindrop", "Rain on surface", "Thunder", "Thunderstorm"],
-    # Entertainment
-    "music": ["Music", "Singing", "Musical instrument", "Song", "Choir", "Piano", "Guitar", "Drum"],
 }
 
 # Plain-language descriptions per category (surfaced in the UI).
 CATEGORY_HINTS: dict[str, str] = {
     "doorbell": "Someone may be at the door.",
     "knock": "Someone may be knocking at the door.",
-    "phone": "A phone may be ringing.",
-    "alarm": "An alarm, timer or buzzer may be going off.",
+    "ringing": "A phone or timer may be ringing.",
+    "alarm": "An alarm or buzzer may be going off.",
     "microwave": "A microwave may be running or finished.",
     "appliance": "A household appliance may be running.",
     "water": "Water may be running somewhere.",
@@ -173,7 +178,6 @@ CATEGORY_HINTS: dict[str, str] = {
     "cat": "A cat may be meowing nearby.",
     "vehicle_horn": "A vehicle horn may have sounded outside.",
     "rain": "It may be raining outside.",
-    "music": "Music may be playing nearby.",
 }
 
 
@@ -324,6 +328,31 @@ class SoundClassificationService:
                 if score > category_scores.get(category, 0.0):
                     category_scores[category] = score
 
+        # Radar/Radial timer clips can be scored as generic music for most of
+        # the clip. In the supplied sample, Clock evidence precedes an Alarm /
+        # Siren burst; a ringing phone instead has strong Ringtone evidence.
+        # Use that short frame sequence to classify the timer without turning
+        # generic music into a user-facing event.
+        clock_indices = [i for i, label in enumerate(self._class_names) if label in ("Clock", "Alarm clock")]
+        alarm_indices = [i for i, label in enumerate(self._class_names) if label in ("Alarm", "Siren")]
+        ringtone_idx = self._class_names.index("Ringtone") if "Ringtone" in self._class_names else None
+        if clock_indices and alarm_indices and ringtone_idx is not None and len(frame_scores) > 1:
+            clock_scores = np.max(frame_scores[:, clock_indices], axis=1)
+            alarm_scores = np.max(frame_scores[:, alarm_indices], axis=1)
+            timer_sequence_score = 0.0
+            for frame_idx, alarm_score in enumerate(alarm_scores):
+                prior_start = max(0, frame_idx - 10)
+                saw_clock = np.any(clock_scores[prior_start:frame_idx] >= TIMER_CLOCK_MIN_SCORE)
+                ringtone_score = float(frame_scores[frame_idx, ringtone_idx])
+                if (
+                    saw_clock
+                    and alarm_score >= TIMER_ALARM_MIN_SCORE
+                    and ringtone_score < TIMER_RINGTONE_MAX_SCORE
+                ):
+                    timer_sequence_score = max(timer_sequence_score, float(alarm_score))
+            if timer_sequence_score:
+                category_scores["timer"] = max(category_scores.get("timer", 0.0), timer_sequence_score)
+
         if _looks_like_chime(waveform, TARGET_SAMPLE_RATE):
             chime_labels = {
                 "Doorbell",
@@ -346,9 +375,32 @@ class SoundClassificationService:
             if chime_evidence >= CATEGORY_MIN_SCORES["doorbell"]:
                 category_scores["doorbell"] = max(category_scores.get("doorbell", 0.0), chime_evidence)
                 # A short, multi-note chime is a better match than generic
-                # alarm/music classes returned for the same clip.
+                # alarm or timer classes returned for the same clip.
                 category_scores.pop("alarm", None)
-                category_scores.pop("music", None)
+                category_scores.pop("timer", None)
+
+        ringing_score = max(category_scores.get("phone", 0.0), category_scores.get("timer", 0.0))
+        if ringing_score >= CATEGORY_MIN_SCORES["timer"]:
+            # A ringing phone or timer should not also become a doorbell or a
+            # generic alarm. Keep explicit fire/smoke/car alarm evidence in
+            # its own Alarm category.
+            category_scores.pop("doorbell", None)
+            explicit_alarm_labels = {
+                "Smoke detector, smoke alarm",
+                "Fire alarm",
+                "Car alarm",
+                "Civil defense siren",
+            }
+            explicit_alarm_score = max(
+                (
+                    float(mean_scores[idx])
+                    for idx, label in enumerate(self._class_names)
+                    if label in explicit_alarm_labels
+                ),
+                default=0.0,
+            )
+            if explicit_alarm_score < DEFAULT_MIN_SCORE:
+                category_scores.pop("alarm", None)
 
         order = np.argsort(mean_scores)[::-1]
         top_labels = [
@@ -357,14 +409,20 @@ class SoundClassificationService:
         ]
         ranked_categories = sorted(category_scores.items(), key=lambda kv: kv[1], reverse=True)
         resolved_min_score = DEFAULT_MIN_SCORE if min_score is None else min_score
-        detected = [
-            {"category": cat, "score": round(score, 4), "hint": CATEGORY_HINTS.get(cat, "")}
-            for cat, score in ranked_categories
-            if score >= (
-                CATEGORY_MIN_SCORES.get(cat, resolved_min_score)
+        public_scores: dict[str, float] = {}
+        for category, score in ranked_categories:
+            threshold = (
+                CATEGORY_MIN_SCORES.get(category, resolved_min_score)
                 if min_score is None
                 else resolved_min_score
             )
+            if score < threshold:
+                continue
+            public_category = "ringing" if category in ("phone", "timer") else category
+            public_scores[public_category] = max(public_scores.get(public_category, 0.0), score)
+        detected = [
+            {"category": cat, "score": round(score, 4), "hint": CATEGORY_HINTS.get(cat, "")}
+            for cat, score in sorted(public_scores.items(), key=lambda item: item[1], reverse=True)
         ]
 
         return {
@@ -385,7 +443,10 @@ class SoundClassificationService:
             "loading": self._loading,
             "model": "yamnet",
             "classes": len(self._class_names),
-            "categories": list(CATEGORY_LABELS.keys()),
+            "categories": list(dict.fromkeys(
+                "ringing" if category in ("phone", "timer") else category
+                for category in CATEGORY_LABELS
+            )),
             "error": self._load_error,
         }
 

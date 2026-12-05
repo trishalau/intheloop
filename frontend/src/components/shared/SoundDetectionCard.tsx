@@ -7,8 +7,11 @@ import type { SoundEvent } from '@/services/soundRecognitionService'
 const CATEGORY_VISUALS: Record<string, { icon: LucideIcon; tint: string; label: string }> = {
   doorbell: { icon: DoorOpen, tint: 'bg-lavender-soft', label: 'Doorbell' },
   knock: { icon: Hand, tint: 'bg-lavender-soft', label: 'Door knocking' },
-  phone: { icon: Phone, tint: 'bg-blue-soft', label: 'Phone ringing' },
-  alarm: { icon: AlertTriangle, tint: 'bg-yellow-soft', label: 'Alarm or timer' },
+  ringing: { icon: Phone, tint: 'bg-blue-soft', label: 'Ringing' },
+  // Keep older saved events readable under the combined label.
+  phone: { icon: Phone, tint: 'bg-blue-soft', label: 'Ringing' },
+  timer: { icon: Phone, tint: 'bg-blue-soft', label: 'Ringing' },
+  alarm: { icon: AlertTriangle, tint: 'bg-yellow-soft', label: 'Alarm' },
   microwave: { icon: Microwave, tint: 'bg-mint-soft', label: 'Microwave' },
   appliance: { icon: Wrench, tint: 'bg-mint-soft', label: 'Appliance' },
   water: { icon: Droplets, tint: 'bg-blue-soft', label: 'Water running' },

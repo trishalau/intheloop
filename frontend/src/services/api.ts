@@ -103,7 +103,12 @@ export const api = {
   },
 
   post<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-    return request<T>(path, { method: 'POST', body, signal })
+    return request<Envelope<T> | T>(path, { method: 'POST', body, signal }).then((response) => {
+      if (response && typeof response === 'object' && 'status' in response && 'data' in response) {
+        return response.data as T
+      }
+      return response as T
+    })
   },
 
   async uploadFile<T>(path: string, file: File | Blob, signal?: AbortSignal): Promise<T> {

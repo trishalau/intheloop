@@ -53,7 +53,8 @@ class GeminiService:
             names = {m.get("name") for m in models}
             return any(f"models/{m}" in names for m in self._model_chain())
         except Exception as exc:  # noqa: BLE001 — availability probe must never raise
-            logger.warning("Gemini availability probe failed: %s", exc)
+            # Request exceptions can include the full URL, including the API key.
+            logger.warning("Gemini availability probe failed (%s)", type(exc).__name__)
             return False
 
     def list_models(self) -> list[dict]:
@@ -74,7 +75,14 @@ class GeminiService:
             self._models_cache = models
         return models
 
-    def generate(self, prompt: str, system_prompt: str | None = None) -> str:
+    def generate(
+        self,
+        prompt: str,
+        system_prompt: str | None = None,
+        *,
+        models: list[str] | None = None,
+        timeout_seconds: float | None = None,
+    ) -> str:
         """
         Send a text prompt to Gemini. Raises RuntimeError on any failure —
         callers convert this into a clear error response.
@@ -90,15 +98,16 @@ class GeminiService:
         if system_prompt:
             body["system_instruction"] = {"parts": [{"text": system_prompt}]}
 
-        models = self._model_chain()
+        model_chain = models or self._model_chain()
+        request_timeout = timeout_seconds if timeout_seconds is not None else self.timeout_seconds + _TIMEOUT_BUFFER_SECONDS
         last_error: Exception | None = None
-        for model in models:
+        for model in model_chain:
             try:
                 response = requests.post(
                     self._endpoint(f"models/{model}:generateContent"),
                     params={"key": self.api_key},
                     json=body,
-                    timeout=self.timeout_seconds + _TIMEOUT_BUFFER_SECONDS,
+                    timeout=request_timeout,
                 )
                 # Retryable conditions: model not available to this key
                 # (404), quota (429), high demand (503).
@@ -124,8 +133,9 @@ class GeminiService:
                     raise RuntimeError("Unexpected Gemini response shape") from exc
             except requests.RequestException as exc:
                 # Network/timeout — also fall through to the next model.
-                logger.warning("gemini request to %s failed: %s", model, exc)
-                last_error = RuntimeError(f"Gemini request to {model} failed: {exc}")
+                # Do not log exception text: requests may include credential URLs.
+                logger.warning("gemini request to %s failed (%s)", model, type(exc).__name__)
+                last_error = RuntimeError(f"Gemini request to {model} failed ({type(exc).__name__})")
         raise last_error or RuntimeError("Gemini request failed")
 
     def _model_chain(self) -> list[str]:

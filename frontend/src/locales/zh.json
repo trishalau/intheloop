@@ -112,7 +112,7 @@
       "privacyNote": "您的麦克风音频会发送到 intheloop. 服务进行声音识别，绝不会被录制或存储。您可随时停止聆听。",
       "groups": {
         "door": "门与访客",
-        "phonesAppliances": "电话与家用电器",
+        "ringingAndAlarms": "铃声与警报",
         "people": "人"
       },
       "consent": "HearHome 是日常提醒助手，不能替代紧急警报。"
@@ -121,7 +121,7 @@
       "name": "TalkTogether",
       "description": "参与每一次对话。",
       "recognitionLanguage": "识别语言",
-      "consentReminder": "请告知所有人本对话正在转写。只有在您按下开始后麦克风才会启动。",
+      "consentReminder": "开始前请告知所有人：选择混合模式时，实时麦克风音频会发送到 Google Gemini 进行转写。只有按下开始后才会开始发送。",
       "recognitionUnsupported": "此浏览器不支持实时语音识别。建议使用 Chrome 或 Edge。",
       "recognitionError": "无法启动语音识别。请检查网络连接和麦克风权限，或尝试使用 Chrome 或 Edge。浏览器错误：",
       "recognitionDenied": "麦克风访问被阻止。请在浏览器设置中允许此网站使用麦克风，然后重试。",
@@ -180,6 +180,23 @@
       },
       "aiUnavailable": "AI 功能需要在服务器上配置 Gemini API 密钥。",
       "aiRequestFailed": "AI 请求失败，请重试。",
+      "translateTo": {
+        "en": "翻译成英语",
+        "ms": "翻译成马来语",
+        "zh": "翻译成中文"
+      },
+      "showTranslation": "显示译文",
+      "hideTranslation": "隐藏译文",
+      "translating": "正在翻译…",
+      "translationLabel": "译文",
+      "translationTargetEnglish": "英语",
+      "translationTargetMalay": "马来语",
+      "translationTargetChinese": "中文",
+      "translationFailed": "无法翻译此字幕，请重试。",
+      "translateAll": "全部翻译",
+      "translateAllKeepOn": "全部翻译并保持开启",
+      "autoTranslateOn": "自动翻译已开启（点击关闭）",
+      "translatingAll": "正在翻译全部内容…",
       "endedTitle": "对话已结束",
       "segments": "段",
       "finalSummary": "最终摘要",
@@ -187,10 +204,10 @@
       "copyTranscript": "复制记录",
       "newConversation": "新对话",
       "transcriptReview": "记录",
-      "privacyNote": "语音在您的浏览器中转写，只有当您请求摘要或提问时才会发送到 AI 服务。除非您选择保存，否则不会保存任何内容。",
-      "languageAfterStart": "对话期间您可以随时更改识别语言。",
-      "mixLanguage": "混合（所有语言）",
-      "mixHint": "识别在英语、马来语、普通话和粤语之间轮换，可捕捉混合语言的对话。"
+      "privacyNote": "选择混合模式时，实时麦克风音频会发送到 Gemini；免费方案中的数据可能用于改进 Google 产品。除非您请求翻译、AI 摘要或回答，应用会将记录保留在此设备上。",
+      "languageAfterStart": "混合模式会自动识别英语、马来语、普通话和粤语，包括对话中的语言切换。",
+      "mixLanguage": "混合（自动识别语言）",
+      "mixHint": "混合模式会引导 Gemini 识别英语、马来语、普通话和粤语，也能处理对话中的语言切换。"
     },
     "sign-bridge": {
       "name": "SignBridge",

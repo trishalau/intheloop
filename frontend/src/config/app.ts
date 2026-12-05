@@ -19,7 +19,6 @@ export type LanguageCode = (typeof INTERFACE_LANGUAGES)[number]['code']
 
 /** Recognition locales offered by TalkTogether and speech settings. */
 export const SPEECH_RECOGNITION_LANGUAGES = [
-  { label: 'English (Malaysia)', bcp47: 'en-MY' },
   { label: 'English (US)', bcp47: 'en-US' },
   { label: 'Bahasa Melayu (Malaysia)', bcp47: 'ms-MY' },
   { label: 'Mandarin Chinese (Mainland China)', bcp47: 'zh-CN' },

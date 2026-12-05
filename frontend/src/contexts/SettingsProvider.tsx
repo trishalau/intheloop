@@ -7,10 +7,13 @@ import { SettingsContext, type SettingsContextValue } from './SettingsContext'
 const STORAGE_KEY = 'settings'
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<UserSettings>(() => ({
-    ...DEFAULT_SETTINGS,
-    ...storageService.get<Partial<UserSettings>>(STORAGE_KEY, {}),
-  }))
+  const [settings, setSettings] = useState<UserSettings>(() => {
+    const storedSettings = storageService.get<Partial<UserSettings>>(STORAGE_KEY, {})
+    const mergedSettings = { ...DEFAULT_SETTINGS, ...storedSettings }
+    // Migrate the removed English (Malaysia) choice to the remaining English locale.
+    if (mergedSettings.speechLanguage === 'en-MY') mergedSettings.speechLanguage = 'en-US'
+    return mergedSettings
+  })
 
   useEffect(() => {
     storageService.set(STORAGE_KEY, settings)

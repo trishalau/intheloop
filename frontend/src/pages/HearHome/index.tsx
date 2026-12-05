@@ -27,9 +27,13 @@ import type { PipelineStatus } from '@/services/soundRecognitionService'
 // Categories in display order with grouping.
 const CATEGORY_GROUPS: { key: string; categories: string[] }[] = [
   { key: 'door', categories: ['doorbell', 'knock'] },
-  { key: 'phonesAppliances', categories: ['phone', 'alarm'] },
+  { key: 'ringingAndAlarms', categories: ['ringing', 'alarm'] },
   { key: 'people', categories: ['speech'] },
 ]
+
+function historyCategory(category: string) {
+  return category === 'phone' || category === 'timer' ? 'ringing' : category
+}
 
 const STATUS_LABEL_KEYS: Record<PipelineStatus, { key: string; tone: 'on' | 'off' | 'error' }> = {
   idle: { key: 'status.idle', tone: 'off' },
@@ -55,7 +59,8 @@ export default function HearHome() {
 
   const running = status === 'listening' || status === 'paused'
   const statusInfo = STATUS_LABEL_KEYS[status]
-  const filtered = filter === 'all' ? history : history.filter((e) => e.category === filter)
+  const filtered = filter === 'all' ? history : history.filter((e) => historyCategory(e.category) === filter)
+  const historyCategories = [...new Set(history.map((event) => historyCategory(event.category)))]
   const canStart = status !== 'listening' && status !== 'model-loading' && status !== 'requesting-mic'
 
   const labels = {
@@ -185,7 +190,7 @@ export default function HearHome() {
               >
                 {t('modules.hear-home.filterAll')}
               </button>
-              {[...new Set(history.map((e) => e.category))].map((cat) => (
+              {historyCategories.map((cat) => (
                 <button
                   key={cat}
                   type="button"

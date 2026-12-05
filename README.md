@@ -129,7 +129,7 @@ Phases 1–2 run fully without a remote database (guest mode, local storage only
 - Responsive dashboard, desktop sidebar + mobile bottom nav, all seven module pages.
 - Functional accessibility settings (text size, high contrast, reduced motion) applied app-wide and persisted.
 - Full internationalisation: English, Bahasa Melayu, Mandarin.
-- **TalkTogether — live conversation accessibility:** real-time captions with selectable English (Malaysia/US), Bahasa Melayu, Mandarin and Cantonese recognition locales (Web Speech API; browser support varies), timestamped transcripts, manually assigned speaker labels, keyword/name highlighting, question and date detection, typed responses spoken aloud, Catch Me Up summaries and grounded Q&A via Gemini (needs `GEMINI_API_KEY`), transcript export. Recognition uses one selected language at a time, so mixed-language sentences may be missed.
+- **TalkTogether — live conversation accessibility:** real-time captions with selectable English (US), Bahasa Melayu, Mandarin and Cantonese recognition locales (browser Web Speech API; browser support varies), plus Mix mode using Gemini Live Transcribe for automatic English/Malay/Mandarin/Cantonese detection and code-switching. Mix streams microphone audio to Gemini; timestamped transcripts, manually assigned speaker labels, keyword/name highlighting, question and date detection, typed responses spoken aloud, Catch Me Up summaries and grounded Q&A via Gemini (needs `GEMINI_API_KEY`), transcript export.
 - **SpeakForMe — three communication modes:** Speak a Message (TTS + writing help + full-screen cards), Two-Way Conversation (typed messages spoken, verbal replies transcribed live on one device), Quick Phrases (6 preset categories + personal phrase library with search, favourites, editing — EN/MS/ZH).
 - **HearHome — real environmental sound recognition:** live microphone → 1-second chunks → backend YAMNet inference → 15 sound categories (doorbell, knocking, phone, alarm, dog, cat, water, speech…) → accessible visual notifications with vibration, sound history, and per-category enable/disable preferences. Confidence filtering, temporal smoothing and duplicate suppression included.
 - **SignBridge — ASL dictation (revised):** camera preview with framing guidance, message composition with edit / remove-last / copy / speak / share, and a typed fallback. An ASL provider abstraction is prepared for Phase 4 (video calling removed from scope).
@@ -147,7 +147,7 @@ Phases 1–2 run fully without a remote database (guest mode, local storage only
 - Guest mode only: no accounts; all data stays in browser localStorage.
 - Live speech recognition is Chrome/Edge (Safari partial, Firefox unsupported) — typed fallback everywhere. Firefox users get typed-only communication.
 - No speaker diarisation: captions are unlabelled (documented in the UI); only the user's typed messages are labelled.
-- Mixed-language (code-switching) recognition in one session is not supported by the Web Speech API — switch languages per session.
+- Mix mode requires a configured `GEMINI_API_KEY` and an internet connection. Gemini Live Transcribe supports multilingual code-switching; single-language choices continue to use the browser Web Speech API.
 - YAMNet confidence thresholds are starting points — tune with real household sounds.
 - Browser background listening for HearHome is throttled on mobile; the UI reflects the interrupted state.
 - ASL recognition is not connected until Phase 4; Sensifai latency is unverified (see docs/asl_provider_research.md).

@@ -112,7 +112,7 @@
       "privacyNote": "Audio mikrofon anda dihantar ke perkhidmatan intheloop. untuk mengecam bunyi, dan tidak pernah dirakam atau disimpan. Henti mendengar pada bila-bila masa.",
       "groups": {
         "door": "Pintu dan pelawat",
-        "phonesAppliances": "Telefon dan peralatan rumah",
+        "ringingAndAlarms": "Deringan dan penggera",
         "people": "Orang"
       },
       "consent": "HearHome merupakan pembantu kesedaran harian, bukan pengganti penggera kecemasan."
@@ -121,7 +121,7 @@
       "name": "TalkTogether",
       "description": "Sertai setiap perbualan.",
       "recognitionLanguage": "Bahasa pengecaman",
-      "consentReminder": "Sila maklumkan kepada semua bahawa perbualan ini sedang ditranskripkan. Mikrofon hanya bermula apabila anda menekan Mula.",
+      "consentReminder": "Maklumkan semua orang sebelum bermula: mod Campur menghantar audio mikrofon langsung ke Google Gemini untuk transkripsi. Audio hanya dihantar selepas anda menekan Mula.",
       "recognitionUnsupported": "Pengecaman pertuturan langsung tidak disokong dalam pelayar ini. Chrome atau Edge disyorkan.",
       "recognitionError": "Pengecaman pertuturan tidak dapat dimulakan. Semak sambungan dan kebenaran mikrofon, atau cuba Chrome atau Edge. Ralat pelayar:",
       "recognitionDenied": "Akses mikrofon disekat. Benarkan akses mikrofon untuk laman ini dalam tetapan pelayar, kemudian cuba lagi.",
@@ -180,6 +180,23 @@
       },
       "aiUnavailable": "Ciri AI memerlukan kunci Gemini API dikonfigurasikan pada pelayan.",
       "aiRequestFailed": "Permintaan AI gagal. Sila cuba semula.",
+      "translateTo": {
+        "en": "Terjemah ke Bahasa Inggeris",
+        "ms": "Terjemah ke Bahasa Melayu",
+        "zh": "Terjemah ke Bahasa Cina"
+      },
+      "showTranslation": "Tunjukkan terjemahan",
+      "hideTranslation": "Sembunyikan terjemahan",
+      "translating": "Sedang menterjemah…",
+      "translationLabel": "Terjemahan",
+      "translationTargetEnglish": "Bahasa Inggeris",
+      "translationTargetMalay": "Bahasa Melayu",
+      "translationTargetChinese": "Bahasa Cina",
+      "translationFailed": "Kapsyen ini tidak dapat diterjemahkan. Cuba lagi.",
+      "translateAll": "Terjemah semua",
+      "translateAllKeepOn": "Terjemah semua & kekalkan aktif",
+      "autoTranslateOn": "Terjemahan automatik aktif (matikan)",
+      "translatingAll": "Sedang menterjemah semua…",
       "endedTitle": "Perbualan berakhir",
       "segments": "segmen",
       "finalSummary": "Ringkasan akhir",
@@ -187,10 +204,10 @@
       "copyTranscript": "Salin transkrip",
       "newConversation": "Perbualan baharu",
       "transcriptReview": "Transkrip",
-      "privacyNote": "Pertuturan ditranskrip dalam pelayar anda dan dihantar ke perkhidmatan AI hanya apabila anda meminta ringkasan atau bertanya. Tiada apa-apa disimpan melainkan anda memilih untuk.",
-      "languageAfterStart": "Anda boleh menukar bahasa pengecaman pada bila-bila masa semasa perbualan.",
-      "mixLanguage": "Campur (semua bahasa)",
-      "mixHint": "Pengecaman bergilir melalui Bahasa Inggeris, Melayu, Mandarin dan Kantonis supaya perbualan bercampur dapat ditangkap."
+      "privacyNote": "Apabila mod Campur dipilih, audio mikrofon langsung dihantar ke Gemini dan mungkin digunakan untuk menambah baik produk Google dalam pelan percuma. Transkrip kekal pada peranti ini melainkan anda meminta terjemahan, ringkasan AI atau jawapan.",
+      "languageAfterStart": "Mod Campur mengesan Bahasa Inggeris, Melayu, Mandarin dan Kantonis secara automatik, termasuk apabila bahasa bertukar.",
+      "mixLanguage": "Campur (pengesanan bahasa automatik)",
+      "mixHint": "Mod Campur membimbing Gemini untuk mengenali Bahasa Inggeris, Melayu, Mandarin dan Kantonis, termasuk apabila bahasa bertukar."
     },
     "sign-bridge": {
       "name": "SignBridge",

@@ -73,6 +73,7 @@ const CONFIRM_THRESHOLD = 0.35
 const CATEGORY_CONFIRMATION: Record<string, { window: number; threshold: number }> = {
   doorbell: { window: 1, threshold: 0.12 },
   knock: { window: 1, threshold: 0.12 },
+  ringing: { window: 1, threshold: 0.05 },
 }
 /**
  * Duplicate suppression: per-category cooldown after an event.
@@ -82,7 +83,7 @@ const CATEGORY_CONFIRMATION: Record<string, { window: number; threshold: number 
 const DEFAULT_COOLDOWN_MS = 4000
 const CATEGORY_COOLDOWN_MS: Record<string, number> = {
   speech: 30_000,
-  music: 30_000,
+  ringing: 30_000,
   water: 15_000,
   appliance: 20_000,
   rain: 60_000,
@@ -92,8 +93,8 @@ const CATEGORY_COOLDOWN_MS: Record<string, number> = {
 const CATEGORY_HINT_LABELS = new Map<string, string[]>([
   ['doorbell', ['Doorbell', 'Chime', 'Beep, bleep', 'Sound effect']],
   ['knock', ['Knock', 'Door']],
-  ['phone', ['Telephone', 'Telephone bell ringing', 'Ringtone', 'Telephone dialing, DTMF', 'Dial tone', 'Busy signal']],
-  ['alarm', ['Alarm', 'Alarm clock', 'Buzzer', 'Smoke detector, smoke alarm', 'Fire alarm', 'Car alarm', 'Siren', 'Civil defense siren']],
+  ['ringing', ['Ringtone', 'Alarm clock', 'Clock']],
+  ['alarm', ['Alarm', 'Buzzer', 'Smoke detector, smoke alarm', 'Fire alarm', 'Car alarm', 'Siren', 'Civil defense siren']],
   ['microwave', ['Microwave oven', 'Buzz']],
   ['appliance', ['Blender', 'Vacuum cleaner', 'Hair dryer', 'Electric shaver, electric razor', 'Mechanical fan', 'Sink (filling or washing)', 'Bathtub (filling or washing)', 'Toilet flush']],
   ['water', ['Water tap, faucet', 'Water', 'Gurgling', 'Stream', 'Waterfall', 'Ocean', 'Trickle, dribble']],
@@ -104,7 +105,6 @@ const CATEGORY_HINT_LABELS = new Map<string, string[]>([
   ['cat', ['Cat', 'Meow', 'Purr', 'Hiss', 'Caterwaul']],
   ['vehicle_horn', ['Vehicle horn, car horn, honking', 'Air horn, truck horn', 'Train horn', 'Bicycle bell']],
   ['rain', ['Rain', 'Raindrop', 'Rain on surface', 'Thunder', 'Thunderstorm']],
-  ['music', ['Music', 'Singing', 'Musical instrument', 'Song', 'Choir', 'Piano', 'Guitar', 'Drum']],
 ])
 
 type EventListener = (event: SoundEvent) => void
@@ -118,6 +118,7 @@ const soundRecognitionService = {
   activeRequests: 0,
   movingScores: new Map<string, number[]>(),
   lastEventAt: new Map<string, number>(),
+  recentClockEvidenceAt: [] as number[],
   eventListeners: new Set<EventListener>(),
   statusListeners: new Set<StatusListener>(),
   paused: false,
@@ -150,6 +151,7 @@ const soundRecognitionService = {
   async start(): Promise<boolean> {
     if (this.status === 'listening' || this.status === 'model-loading') return true
     this.paused = false
+    this.recentClockEvidenceAt = []
 
     this.setStatus('model-loading')
     const modelProbe = await this.probeModelWithRetry()
@@ -277,6 +279,7 @@ const soundRecognitionService = {
     this.recorder = null
     this.stream = null
     this.movingScores.clear()
+    this.recentClockEvidenceAt = []
     this.activeRequests = 0
     this.paused = false
     void import('./audioService').then((m) => m.default.release())
@@ -361,6 +364,40 @@ const soundRecognitionService = {
   processDetections(result: ClassifyResponse) {
     if (this.status !== 'listening' && this.status !== 'paused') return
     const now = Date.now()
+    const labels = result.top_labels ?? []
+    const ringtoneScore = labels.find(({ label }) => label === 'Ringtone')?.score ?? 0
+
+    // The supplied iPhone Radar/Radial sample is scored as Clock in an early
+    // chunk, then Alarm/Siren as it gets louder. A phone ringtone instead has
+    // strong Ringtone evidence. Use that short sequence to separate this timer
+    // from phones, without turning Music into a logged sound category.
+    if (labels.some(({ label, score }) => (label === 'Clock' || label === 'Alarm clock') && score >= 0.035)) {
+      this.recentClockEvidenceAt.push(now)
+    }
+    this.recentClockEvidenceAt = this.recentClockEvidenceAt.filter((at) => now - at <= 5000)
+    const recentClockBeforeAlarm = this.recentClockEvidenceAt.some((at) => now - at >= 1000)
+    const alarmSequenceScore = Math.max(
+      0,
+      ...labels.filter(({ label }) => label === 'Alarm' || label === 'Siren').map(({ score }) => score),
+    )
+    const timerCooldown = CATEGORY_COOLDOWN_MS.ringing
+    if (
+      recentClockBeforeAlarm &&
+      alarmSequenceScore >= 0.20 &&
+      ringtoneScore < 0.10 &&
+      now - (this.lastEventAt.get('ringing') ?? 0) >= timerCooldown
+    ) {
+      const event: SoundEvent = {
+        id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `ev-${now}-ringing`,
+        category: 'ringing',
+        label: 'Alarm',
+        score: Math.round(alarmSequenceScore * 1000) / 1000,
+        hint: 'A phone or timer may be ringing.',
+        timestamp: new Date().toISOString(),
+      }
+      this.lastEventAt.set('ringing', now)
+      this.eventListeners.forEach((listener) => listener(event))
+    }
 
     // Update moving average per category (only detected candidates).
     const candidates = result.detected ?? []
@@ -425,7 +462,7 @@ const soundRecognitionService = {
 export const CATEGORY_META: Record<string, { icon: string; cooldownMs: number }> = {
   doorbell: { icon: 'doorbell', cooldownMs: DEFAULT_COOLDOWN_MS },
   knock: { icon: 'knock', cooldownMs: DEFAULT_COOLDOWN_MS },
-  phone: { icon: 'phone', cooldownMs: DEFAULT_COOLDOWN_MS },
+  ringing: { icon: 'phone', cooldownMs: 30_000 },
   alarm: { icon: 'alarm', cooldownMs: DEFAULT_COOLDOWN_MS },
   microwave: { icon: 'microwave', cooldownMs: 12_000 },
   appliance: { icon: 'appliance', cooldownMs: 20_000 },
@@ -437,7 +474,6 @@ export const CATEGORY_META: Record<string, { icon: string; cooldownMs: number }>
   cat: { icon: 'cat', cooldownMs: 6000 },
   vehicle_horn: { icon: 'horn', cooldownMs: 6000 },
   rain: { icon: 'rain', cooldownMs: 60_000 },
-  music: { icon: 'music', cooldownMs: 30_000 },
 }
 
 export default soundRecognitionService

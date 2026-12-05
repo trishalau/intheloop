@@ -48,6 +48,9 @@ def _configure_logging(app: Flask) -> None:
         level=level,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    # requests/urllib3 include full URLs in DEBUG logs. Gemini API keys are
+    # query parameters on some requests, so never allow those URLs into logs.
+    logging.getLogger("urllib3").setLevel(logging.WARNING)
     if app.config["APP_ENV"] == "production":
         # Production: keep request logs lean (WARN for werkzeug) so private
         # request bodies never appear in logs at info level.

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
   Copy,
   Download,
   Hand,
+  Languages,
   MessageSquare,
   Pause,
   Play,
@@ -27,6 +28,8 @@ import { Alert, EmptyState } from '@/components/ui/Feedback'
 import { StatusPill } from '@/components/shared/StatusPill'
 import { isQuestion } from '@/utils/highlighting'
 import { formatDuration, formatTimestamp, cn } from '@/utils/helpers'
+import { inferTranscriptLanguage } from '@/utils/transcriptLanguage'
+import type { LanguageCode } from '@/types'
 
 type Phase = 'setup' | 'live' | 'ended'
 
@@ -49,6 +52,8 @@ interface AskAnswer {
   supporting_excerpts: { segment_id: string; excerpt: string; timestamp: string }[]
 }
 
+type AskIntent = 'missed' | 'decided' | 'questions_for_user' | 'dates' | 'everything'
+
 const CATCH_UP_RANGES = [
   { key: '1', minutes: 1 },
   { key: '5', minutes: 5 },
@@ -62,7 +67,7 @@ export default function TalkTogether() {
   const mod = getModule('talk-together')
   const speech = useSpeechRecognition()
   const [phase, setPhase] = useState<Phase>('setup')
-  const [recognitionLanguage, setRecognitionLanguage] = useState('en-MY')
+  const [recognitionLanguage, setRecognitionLanguage] = useState(MIX_LANGUAGE_CODE)
   const [responseDraft, setResponseDraft] = useState('')
   const [speakPending, setSpeakPending] = useState(false)
   const [speakError, setSpeakError] = useState(false)
@@ -75,9 +80,16 @@ export default function TalkTogether() {
   const [aiEnabled, setAiEnabled] = useState(false)
   const [newCaptionIndicator, setNewCaptionIndicator] = useState(false)
   const [catchUpOpen, setCatchUpOpen] = useState(false)
+  const [translations, setTranslations] = useState<Record<string, { text: string; target: LanguageCode }>>({})
+  const [visibleTranslations, setVisibleTranslations] = useState<Set<string>>(new Set())
+  const [translatingSegments, setTranslatingSegments] = useState<Set<string>>(new Set())
+  const [translationErrors, setTranslationErrors] = useState<Set<string>>(new Set())
+  const [translationProgress, setTranslationProgress] = useState<{ done: number; total: number } | null>(null)
+  const [autoTranslateEnabled, setAutoTranslateEnabled] = useState(false)
 
   const transcriptRef = useRef<HTMLDivElement | null>(null)
   const pinnedToBottom = useRef(true)
+  const inFlightTranslationKeys = useRef(new Set<string>())
 
   // Check AI availability once the live phase starts.
   useEffect(() => {
@@ -187,14 +199,24 @@ export default function TalkTogether() {
   const finalSegments = () => speech.segments.filter((s) => s.isFinal)
 
   const fetchSummary = async (minutes: number | null) => {
+    const segments = finalSegments()
+    if (segments.length === 0) {
+      setSummary({ insufficient: true })
+      setSummaryError(null)
+      setAskAnswer(null)
+      return
+    }
     setSummaryLoading(true)
     setSummaryError(null)
     setAskAnswer(null)
     try {
       const sinceMs = minutes === null ? undefined : Math.max(0, (speech.elapsed - minutes * 60) * 1000)
-      const result = await api.post<{ summary: SummaryPayload }>('/api/conversations/catch-up', {
-        segments: finalSegments(),
-        sinceMs,
+      const endpoint = minutes === null
+        ? '/api/conversations/summarise'
+        : '/api/conversations/catch-up'
+      const result = await api.post<{ summary: SummaryPayload }>(endpoint, {
+        segments,
+        ...(sinceMs === undefined ? {} : { sinceMs }),
         outputLanguage: settings.language,
       })
       setSummary(result.summary)
@@ -206,7 +228,7 @@ export default function TalkTogether() {
     }
   }
 
-  const askQuestion = async (question?: string) => {
+  const askQuestion = async (question?: string, intent?: AskIntent) => {
     const q = (question ?? askDraft).trim()
     if (!q) return
     setAskLoading(true)
@@ -217,6 +239,7 @@ export default function TalkTogether() {
       const result = await api.post<{ answer: AskAnswer }>('/api/conversations/ask', {
         segments: finalSegments(),
         question: q,
+        ...(intent ? { intent } : {}),
         outputLanguage: settings.language,
       })
       setAskAnswer(result.answer)
@@ -229,16 +252,194 @@ export default function TalkTogether() {
   }
 
   const suggestedQuestions = [
-    t('modules.talk-together.suggestedQuestions.missed'),
-    t('modules.talk-together.suggestedQuestions.decided'),
-    t('modules.talk-together.suggestedQuestions.forMe'),
-    t('modules.talk-together.suggestedQuestions.dates'),
-    t('modules.talk-together.suggestedQuestions.everything'),
+    { text: t('modules.talk-together.suggestedQuestions.missed'), intent: 'missed' as const },
+    { text: t('modules.talk-together.suggestedQuestions.decided'), intent: 'decided' as const },
+    { text: t('modules.talk-together.suggestedQuestions.forMe'), intent: 'questions_for_user' as const },
+    { text: t('modules.talk-together.suggestedQuestions.dates'), intent: 'dates' as const },
+    { text: t('modules.talk-together.suggestedQuestions.everything'), intent: 'everything' as const },
   ]
+
+  const translatableSegments = speech.segments.filter((segment) => {
+    if (segment.source !== 'speech') return false
+    const sourceLanguage = inferTranscriptLanguage(segment.text, segment.language ?? recognitionLanguage)
+    return sourceLanguage !== language && (sourceLanguage === 'ms' || sourceLanguage === 'zh' || sourceLanguage === 'yue')
+  })
+  const translateSegmentsInBatches = useCallback(async (segments: typeof translatableSegments) => {
+    const targetLanguage = language
+    const cachedKeys = segments
+      .map((segment) => `${targetLanguage}:${segment.id}`)
+      .filter((key) => translations[key])
+    if (cachedKeys.length > 0) setVisibleTranslations((current) => new Set([...current, ...cachedKeys]))
+
+    const pendingSegments = segments.filter((segment) => {
+      const key = `${targetLanguage}:${segment.id}`
+      return !translations[key] && !inFlightTranslationKeys.current.has(key)
+    })
+    if (pendingSegments.length === 0 || translationProgress !== null) return
+
+    const pendingKeys = pendingSegments.map((segment) => `${targetLanguage}:${segment.id}`)
+    pendingKeys.forEach((key) => inFlightTranslationKeys.current.add(key))
+    setTranslationProgress({ done: 0, total: pendingSegments.length })
+    try {
+      for (let offset = 0; offset < pendingSegments.length; offset += 50) {
+        const batch = pendingSegments.slice(offset, offset + 50)
+        const keys = batch.map((segment) => `${targetLanguage}:${segment.id}`)
+        setTranslationErrors((current) => {
+          const next = new Set(current)
+          keys.forEach((key) => next.delete(key))
+          return next
+        })
+        try {
+          const result = await api.post<{ translations: string[] }>('/api/translate', {
+            outputLanguage: targetLanguage,
+            texts: batch.map((segment) => segment.text),
+          })
+          if (result.translations?.length !== batch.length || result.translations.some((text) => !text)) {
+            throw new Error('translation-count-mismatch')
+          }
+          setTranslations((current) => {
+            const next = { ...current }
+            batch.forEach((_, index) => {
+              next[keys[index]] = { text: result.translations[index], target: targetLanguage }
+            })
+            return next
+          })
+          setVisibleTranslations((current) => new Set([...current, ...keys]))
+        } catch {
+          setTranslationErrors((current) => new Set([...current, ...keys]))
+        }
+        setTranslationProgress({ done: Math.min(offset + batch.length, pendingSegments.length), total: pendingSegments.length })
+      }
+    } finally {
+      pendingKeys.forEach((key) => inFlightTranslationKeys.current.delete(key))
+      setTranslationProgress(null)
+    }
+  }, [language, translationProgress, translations])
+
+  // Once enabled, translate newly arriving Malay/Chinese/Cantonese captions
+  // after they are finalized. This stays active across pause/resume.
+  useEffect(() => {
+    if (!autoTranslateEnabled || !aiEnabled || phase !== 'live' || translationProgress !== null || translatingSegments.size > 0) return
+    const pending = translatableSegments.filter((segment) => {
+      const key = `${language}:${segment.id}`
+      return !translations[key] && !translationErrors.has(key) && !inFlightTranslationKeys.current.has(key)
+    })
+    if (pending.length > 0) void translateSegmentsInBatches(pending)
+  }, [
+    autoTranslateEnabled,
+    aiEnabled,
+    phase,
+    speech.segments,
+    recognitionLanguage,
+    language,
+    translations,
+    translationErrors,
+    translationProgress,
+    translatingSegments,
+    translateSegmentsInBatches,
+  ])
+
+  const handleTranslateAll = () => {
+    if (phase === 'live') {
+      if (autoTranslateEnabled) {
+        setAutoTranslateEnabled(false)
+      } else {
+        setTranslationErrors(new Set())
+        const cachedKeys = translatableSegments
+          .map((segment) => `${language}:${segment.id}`)
+          .filter((key) => Boolean(translations[key]))
+        if (cachedKeys.length > 0) setVisibleTranslations((current) => new Set([...current, ...cachedKeys]))
+        setAutoTranslateEnabled(true)
+      }
+      return
+    }
+    void translateSegmentsInBatches(translatableSegments)
+  }
+
+  const renderTranslateAllButton = () => (
+    <Button
+      variant="secondary"
+      size="sm"
+      disabled={
+        ((translationProgress !== null || translatingSegments.size > 0) && !autoTranslateEnabled) ||
+        (!aiEnabled && !autoTranslateEnabled) ||
+        (phase === 'ended' && translatableSegments.length === 0 && !autoTranslateEnabled)
+      }
+      onClick={handleTranslateAll}
+    >
+      <Languages size={17} aria-hidden="true" />
+      {translationProgress
+        ? `${t('modules.talk-together.translatingAll')} ${translationProgress.done}/${translationProgress.total}`
+        : phase === 'live'
+          ? autoTranslateEnabled
+            ? t('modules.talk-together.autoTranslateOn')
+            : t('modules.talk-together.translateAllKeepOn')
+          : t('modules.talk-together.translateAll')}
+    </Button>
+  )
+
+  const toggleTranslation = async (segment: (typeof speech.segments)[number]) => {
+    const key = `${language}:${segment.id}`
+    if (visibleTranslations.has(key)) {
+      setVisibleTranslations((current) => {
+        const next = new Set(current)
+        next.delete(key)
+        return next
+      })
+      return
+    }
+    if (translations[key]) {
+      setVisibleTranslations((current) => new Set(current).add(key))
+      return
+    }
+
+    setTranslatingSegments((current) => new Set(current).add(key))
+    inFlightTranslationKeys.current.add(key)
+    setTranslationErrors((current) => {
+      const next = new Set(current)
+      next.delete(key)
+      return next
+    })
+    try {
+      const result = await api.post<{ translations: string[] }>('/api/translate', {
+        outputLanguage: language,
+        texts: [segment.text],
+      })
+      const translatedText = result.translations?.[0]
+      if (!translatedText) throw new Error('translation-empty')
+      setTranslations((current) => ({ ...current, [key]: { text: translatedText, target: language } }))
+      setVisibleTranslations((current) => new Set(current).add(key))
+    } catch {
+      setTranslationErrors((current) => new Set(current).add(key))
+    } finally {
+      inFlightTranslationKeys.current.delete(key)
+      setTranslatingSegments((current) => {
+        const next = new Set(current)
+        next.delete(key)
+        return next
+      })
+    }
+  }
+
+  const translationTargetLabel: Record<LanguageCode, string> = {
+    en: t('modules.talk-together.translationTargetEnglish'),
+    ms: t('modules.talk-together.translationTargetMalay'),
+    zh: t('modules.talk-together.translationTargetChinese'),
+  }
 
   const renderSegment = (segment: (typeof speech.segments)[number]) => {
     const isUser = segment.source === 'typed'
     const isQ = isQuestion(segment.text)
+    const sourceLanguage = segment.language
+      ? inferTranscriptLanguage(segment.text, segment.language)
+      : inferTranscriptLanguage(segment.text, recognitionLanguage)
+    const appearsEnglishInMix = recognitionLanguage === MIX_LANGUAGE_CODE && sourceLanguage === 'unknown' && language === 'en'
+    const showTranslationOption = !isUser && sourceLanguage !== language && !appearsEnglishInMix
+    const translationKey = `${language}:${segment.id}`
+    const translation = translations[translationKey]
+    const translationVisible = visibleTranslations.has(translationKey)
+    const translating = translatingSegments.has(translationKey)
+    const translationError = translationErrors.has(translationKey)
     return (
       <div
         key={segment.id}
@@ -251,9 +452,42 @@ export default function TalkTogether() {
         <p className={cn('mt-1 text-xs', isUser ? 'text-white/70' : 'text-ink-soft')}>
           {isUser
             ? t('modules.talk-together.you')
-            : `${formatTimestamp(segment.timestamp, language)}${segment.language && recognitionLanguage === MIX_LANGUAGE_CODE ? ` · ${segment.language}` : ''}`}
+          : `${formatTimestamp(segment.timestamp, language)}${segment.language && segment.language !== MIX_LANGUAGE_CODE && recognitionLanguage === MIX_LANGUAGE_CODE ? ` · ${segment.language}` : ''}`}
           {isQ && !isUser && <span className="ml-2">· {t('modules.talk-together.possibleQuestion')}</span>}
         </p>
+        {showTranslationOption && (
+          <div className="mt-2 border-t border-ink/10 pt-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="min-h-9 px-2 text-sm"
+              disabled={!aiEnabled || translating || translationProgress !== null}
+              aria-expanded={translationVisible}
+              onClick={() => void toggleTranslation(segment)}
+            >
+              {translating
+                ? t('modules.talk-together.translating')
+                : translationVisible
+                  ? t('modules.talk-together.hideTranslation')
+                  : translation
+                    ? t('modules.talk-together.showTranslation')
+                    : t(`modules.talk-together.translateTo.${language}`)}
+            </Button>
+            {translationError && (
+              <p className="mt-1 text-sm text-danger" role="status">
+                {t('modules.talk-together.translationFailed')}
+              </p>
+            )}
+            {translationVisible && translation && (
+              <div className="mt-2 rounded-xl bg-lavender-soft/60 px-3 py-2" lang={translation.target}>
+                <p className="text-xs font-semibold text-ink-soft">
+                  {t('modules.talk-together.translationLabel')} · {translationTargetLabel[translation.target]}
+                </p>
+                <p className="mt-1 text-base leading-relaxed text-ink">{translation.text}</p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     )
   }
@@ -277,11 +511,29 @@ export default function TalkTogether() {
           <p>{t('modules.talk-together.consentReminder')}</p>
         </Alert>
 
-        {!speech.supported && <Alert tone="warning">{t('modules.talk-together.recognitionUnsupported')}</Alert>}
+        {!speech.supportsLanguage(recognitionLanguage) && (
+          <Alert tone="warning">{t('modules.talk-together.recognitionUnsupported')}</Alert>
+        )}
 
         <Card>
           <CardContent>
-            <Button size="lg" onClick={startConversation} disabled={!speech.supported}>
+            <div className="mb-4 max-w-sm">
+              <Select
+                label={t('modules.talk-together.recognitionLanguage')}
+                value={recognitionLanguage}
+                onChange={(event) => setRecognitionLanguage(event.target.value)}
+              >
+                {LANGUAGE_CHOICES.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.code === MIX_LANGUAGE_CODE ? t('modules.talk-together.mixLanguage') : item.label}
+                  </option>
+                ))}
+              </Select>
+              {recognitionLanguage === MIX_LANGUAGE_CODE && (
+                <p className="mt-1.5 text-sm text-ink-soft">{t('modules.talk-together.mixHint')}</p>
+              )}
+            </div>
+            <Button size="lg" onClick={startConversation} disabled={!speech.supportsLanguage(recognitionLanguage)}>
               <Play size={20} aria-hidden="true" />
               {t('modules.talk-together.start')}
             </Button>
@@ -308,6 +560,7 @@ export default function TalkTogether() {
                 <Sparkles size={18} aria-hidden="true" />
                 {t('modules.talk-together.finalSummary')}
               </Button>
+              {renderTranslateAllButton()}
               <Button variant="secondary" onClick={exportTranscript}>
                 <Download size={18} aria-hidden="true" />
                 {t('modules.talk-together.export')}
@@ -323,6 +576,11 @@ export default function TalkTogether() {
                   speech.resetSegments()
                   setSummary(null)
                   setAskAnswer(null)
+                  setAutoTranslateEnabled(false)
+                  setTranslations({})
+                  setVisibleTranslations(new Set())
+                  setTranslationErrors(new Set())
+                  setTranslationProgress(null)
                 }}
               >
                 {t('modules.talk-together.newConversation')}
@@ -447,6 +705,7 @@ export default function TalkTogether() {
       {/* Live transcript */}
       <Card>
         <CardContent className="relative">
+          <div className="mb-3 flex justify-end">{renderTranslateAllButton()}</div>
           <div
             ref={transcriptRef}
             onScroll={onTranscriptScroll}
@@ -513,15 +772,15 @@ export default function TalkTogether() {
         <CardHeader title={t('modules.talk-together.ask')} description={t('modules.talk-together.askHint')} />
         <CardContent>
           <div className="flex flex-wrap gap-2 mb-3">
-            {suggestedQuestions.map((q) => (
+            {suggestedQuestions.map(({ text, intent }) => (
               <Button
-                key={q}
+                key={text}
                 variant="secondary"
                 size="sm"
-                onClick={() => void askQuestion(q)}
+                onClick={() => void askQuestion(text, intent)}
                 disabled={askLoading || !aiEnabled || speech.segments.length === 0}
               >
-                {q}
+                {text}
               </Button>
             ))}
           </div>

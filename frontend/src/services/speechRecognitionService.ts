@@ -1,13 +1,12 @@
 import { SPEECH_RECOGNITION_LANGUAGES } from '@/config/app'
+import geminiLiveTranscriptionService from './geminiLiveTranscriptionService'
 
 /**
  * Shared speech-to-text engine (Phase 3) — used by TalkTogether,
  * SpeakForMe (two-way mode) and later ClearVisit/QueueSense.
  *
- * Primary provider: browser Web Speech API (live interim + final results,
- * no backend hosting). Chrome/Edge support it; Firefox does not — the
- * service reports `unsupported` honestly there and modules fall back to
- * typed communication.
+ * Single-language sessions use the browser Web Speech API. Mix sessions use
+ * Gemini Live Transcribe for automatic multilingual/code-switch recognition.
  *
  * Transcript segments are deduplicated: interim results update a rolling
  * buffer and only FINAL results append segments. Unexpected recognition
@@ -88,23 +87,20 @@ export const RECOGNITION_LANGUAGES = [
 
 const SUPPORTED_LANGS = new Set<string>(RECOGNITION_LANGUAGES.map((l) => l.code))
 
-/** Mixed-language sessions rotate through these engines in order,
- *  restarting the recognition engine on each engine's natural end. */
-const MIX_LANGUAGES = ['en-MY', 'ms-MY', 'zh-CN', 'yue-Hant-HK'] as const
 export const MIX_LANGUAGE_CODE = 'mix'
 
-/** UI-facing language choices: the four single languages + "mix all". */
+/** UI-facing language choices: single locales plus automatic multilingual mode. */
 export const LANGUAGE_CHOICES = [
   ...RECOGNITION_LANGUAGES,
-  { code: MIX_LANGUAGE_CODE, label: 'Mix (all languages)' },
+  { code: MIX_LANGUAGE_CODE, label: 'Mix (automatic)' },
 ] as const
 
 interface SpeechRecognitionService {
   status: SpeechStatus
   language: string
-  /** The user-selected session language; 'mix' rotates engines. */
+  /** The user-selected session language; 'mix' uses Gemini auto-detection. */
   sessionLanguage: string
-  mixIndex: number
+  liveProvider: typeof geminiLiveTranscriptionService | null
   recognition: null | SpeechRecognitionLike
   sessionActive: boolean
   autoRestart: boolean
@@ -115,6 +111,7 @@ interface SpeechRecognitionService {
   interimListeners: Set<InterimListener>
   statusListeners: Set<StatusListener>
   isSupported(): boolean
+  isSupportedForLanguage(lang: string): boolean
   isLanguageSupported(lang: string): boolean
   onSegment(listener: SegmentListener): () => void
   onInterim(listener: InterimListener): () => void
@@ -134,9 +131,9 @@ interface SpeechRecognitionService {
 
 const speechRecognitionService: SpeechRecognitionService = {
   status: 'idle' as SpeechStatus,
-  language: 'en-MY',
-  sessionLanguage: 'en-MY',
-  mixIndex: 0,
+  language: 'en-US',
+  sessionLanguage: 'en-US',
+  liveProvider: null,
   recognition: null,
   sessionActive: false, // user wants recognition running (not paused)
   autoRestart: false, // recover from unexpected onend while session active
@@ -152,6 +149,10 @@ const speechRecognitionService: SpeechRecognitionService = {
 
   isSupported(): boolean {
     return getRecognitionCtor() !== null
+  },
+
+  isSupportedForLanguage(lang: string): boolean {
+    return lang === MIX_LANGUAGE_CODE ? geminiLiveTranscriptionService.isSupported() : this.isSupported()
   },
 
   /** True when the current language is a supported recognition language. */
@@ -208,12 +209,12 @@ const speechRecognitionService: SpeechRecognitionService = {
 
   // -- session control ----------------------------------------------------
 
-  /** Start recognition in the given language ('mix' rotates engines). */
+  /** Start recognition in the given language or Gemini auto-detect mode. */
   async start(language?: string): Promise<boolean> {
     const lang = language ?? this.sessionLanguage
     if (this.status === 'listening' || this.status === 'starting') return true
     this.lastError = null
-    if (!this.isSupported()) {
+    if (!this.isSupportedForLanguage(lang)) {
       this.setStatus('unsupported')
       return false
     }
@@ -223,8 +224,43 @@ const speechRecognitionService: SpeechRecognitionService = {
       return false
     }
     this.sessionLanguage = lang
-    this.mixIndex = 0
-    this.language = lang === MIX_LANGUAGE_CODE ? MIX_LANGUAGES[0] : lang
+    this.language = lang === MIX_LANGUAGE_CODE ? 'auto' : lang
+
+    if (lang === MIX_LANGUAGE_CODE) {
+      this.sessionActive = true
+      this.autoRestart = true
+      this.startedAt = Date.now()
+      const provider = geminiLiveTranscriptionService
+      this.liveProvider = provider
+      const started = await provider.start({
+        onStatus: (status) => this.setStatus(status),
+        onInterim: (text) => this.interimListeners.forEach((listener) => listener(text)),
+        onFinal: (text) => {
+          const cleanText = text.trim()
+          if (!cleanText) return
+          const segment: TranscriptSegment = {
+            id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `seg-${Date.now()}`,
+            text: cleanText,
+            timestamp: new Date().toISOString(),
+            startTimeMs: this.startedAt ? Date.now() - this.startedAt : 0,
+            language: MIX_LANGUAGE_CODE,
+            isFinal: true,
+            source: 'speech',
+          }
+          this.segmentListeners.forEach((listener) => listener(segment))
+        },
+        onError: (reason) => {
+          this.lastError = reason
+          this.setStatus(reason === 'microphone-denied' || reason === 'permission-denied' ? 'denied' : 'error')
+        },
+      })
+      if (!started) {
+        this.sessionActive = false
+        this.autoRestart = false
+        this.liveProvider = null
+      }
+      return started
+    }
 
     this.setStatus('starting')
     const micOk = await this.requestMicrophone()
@@ -308,12 +344,6 @@ const speechRecognitionService: SpeechRecognitionService = {
       // transient errors. Restart ONLY while the user's session is active
       // and they did not pause/stop (never override explicit user intent).
       if (this.sessionActive && this.autoRestart && this.status !== 'paused') {
-        // Mixed-language sessions rotate to the next engine on each end,
-        // so every language gets a turn at the ongoing conversation.
-        if (this.sessionLanguage === MIX_LANGUAGE_CODE) {
-          this.mixIndex = (this.mixIndex + 1) % MIX_LANGUAGES.length
-          this.language = MIX_LANGUAGES[this.mixIndex]
-        }
         window.setTimeout(() => {
           if (this.sessionActive && this.autoRestart && this.status !== 'paused') {
             this.startEngine()
@@ -345,6 +375,11 @@ const speechRecognitionService: SpeechRecognitionService = {
     if (this.status !== 'listening' && this.status !== 'starting') return
     this.autoRestart = false
     this.sessionActive = false
+    if (this.liveProvider) {
+      this.liveProvider.pause()
+      this.setStatus('paused')
+      return
+    }
     this.abortEngine()
     this.setStatus('paused')
   },
@@ -355,6 +390,10 @@ const speechRecognitionService: SpeechRecognitionService = {
     this.sessionActive = true
     this.autoRestart = true
     this.startedAt = this.startedAt || Date.now()
+    if (this.liveProvider) {
+      this.liveProvider.resume()
+      return true
+    }
     return this.startEngine()
   },
 
@@ -362,22 +401,35 @@ const speechRecognitionService: SpeechRecognitionService = {
   stop() {
     this.sessionActive = false
     this.autoRestart = false
+    const usedLiveProvider = this.liveProvider !== null
+    this.liveProvider?.stop()
+    this.liveProvider = null
     this.abortEngine()
     this.lastFinalText = ''
     this.startedAt = 0
-    this.mixIndex = 0
-    this.releaseMicrophone()
+    // Gemini Live already releases the shared stream as part of its teardown.
+    if (!usedLiveProvider) this.releaseMicrophone()
     this.interimListeners.forEach((l) => l(''))
     this.setStatus('idle')
   },
 
-  /** Switch recognition language mid-session (restarts the engine).
-   *  'mix' rotates through all supported languages. */
+  /** Switch recognition language mid-session, restarting with the new provider. */
   setLanguage(lang: string): boolean {
+    if (!this.isSupportedForLanguage(lang)) return false
     if (lang !== MIX_LANGUAGE_CODE && !this.isLanguageSupported(lang)) return false
+    if (lang === this.sessionLanguage) return true
+
+    const shouldRestart = this.status === 'listening' || this.status === 'starting'
+    if (this.liveProvider || lang === MIX_LANGUAGE_CODE) {
+      this.stop()
+      this.sessionLanguage = lang
+      this.language = lang === MIX_LANGUAGE_CODE ? 'auto' : lang
+      if (shouldRestart) void this.start(lang)
+      return true
+    }
+
     this.sessionLanguage = lang
-    this.mixIndex = 0
-    this.language = lang === MIX_LANGUAGE_CODE ? MIX_LANGUAGES[0] : lang
+    this.language = lang
     if (this.status === 'listening' && this.sessionActive) {
       this.abortEngine()
       return this.startEngine()

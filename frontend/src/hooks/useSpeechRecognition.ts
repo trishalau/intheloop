@@ -88,6 +88,7 @@ export function useSpeechRecognition() {
     elapsed,
     lastError,
     supported: speechRecognitionService.isSupported(),
+    supportsLanguage: (language: string) => speechRecognitionService.isSupportedForLanguage(language),
     start,
     pause,
     resume,

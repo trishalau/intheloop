@@ -9,7 +9,7 @@ describe('speech recognition service', () => {
   })
 
   it('exposes the supported recognition languages', () => {
-    expect(RECOGNITION_LANGUAGES.map((l) => l.code)).toEqual(['en-MY', 'en-US', 'ms-MY', 'zh-CN', 'yue-Hant-HK'])
+    expect(RECOGNITION_LANGUAGES.map((l) => l.code)).toEqual(['en-US', 'ms-MY', 'zh-CN', 'yue-Hant-HK'])
   })
 
   it('validates language support', () => {
@@ -18,7 +18,7 @@ describe('speech recognition service', () => {
   })
 
   it('start() refuses politely when unsupported', async () => {
-    const ok = await speechRecognitionService.start('en-MY')
+    const ok = await speechRecognitionService.start('en-US')
     expect(ok).toBe(false)
     expect(speechRecognitionService.status).toBe('unsupported')
   })
@@ -120,7 +120,7 @@ describe('mixed-language mode', () => {
   it('exposes five language choices including mix', async () => {
     const { LANGUAGE_CHOICES, MIX_LANGUAGE_CODE } = await import('@/services/speechRecognitionService')
     const codes = LANGUAGE_CHOICES.map((l) => l.code)
-    expect(codes).toEqual(['en-MY', 'en-US', 'ms-MY', 'zh-CN', 'yue-Hant-HK', 'mix'])
+    expect(codes).toEqual(['en-US', 'ms-MY', 'zh-CN', 'yue-Hant-HK', 'mix'])
     expect(MIX_LANGUAGE_CODE).toBe('mix')
   })
 
@@ -130,8 +130,8 @@ describe('mixed-language mode', () => {
     const ok = svc.setLanguage('mix')
     expect(ok).toBe(true)
     expect(svc.sessionLanguage).toBe('mix')
-    expect(['en-MY', 'ms-MY', 'zh-CN', 'yue-Hant-HK']).toContain(svc.language)
+    expect(['en-US', 'ms-MY', 'zh-CN', 'yue-Hant-HK']).toContain(svc.language)
     // clean up so other tests aren't affected
-    svc.setLanguage('en-MY')
+    svc.setLanguage('en-US')
   })
 })

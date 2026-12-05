@@ -26,15 +26,21 @@ export const DEFAULT_PREFS: SoundPrefs = {
   showScores: false,
 }
 
+function loadSoundPrefs(): SoundPrefs {
+  const saved = storageService.get<Partial<SoundPrefs>>(PREFS_KEY, {})
+  const disabled = Array.isArray(saved.disabledCategories) ? saved.disabledCategories : []
+  const ringingWasDisabled = disabled.includes('phone') && disabled.includes('timer')
+  const disabledCategories = disabled.filter((category) => category !== 'phone' && category !== 'timer')
+  if (ringingWasDisabled && !disabledCategories.includes('ringing')) disabledCategories.push('ringing')
+  return { ...DEFAULT_PREFS, ...saved, disabledCategories }
+}
+
 export function useSoundRecognition() {
   const [status, setStatus] = useState<PipelineStatus>(soundRecognitionService.status)
   const [history, setHistory] = useState<SoundEvent[]>(() => storageService.get<SoundEvent[]>(HISTORY_KEY, []))
   const [latest, setLatest] = useState<SoundEvent | null>(null)
   const [elapsed, setElapsed] = useState(0)
-  const [prefs, setPrefs] = useState<SoundPrefs>(() => ({
-    ...DEFAULT_PREFS,
-    ...storageService.get<Partial<SoundPrefs>>(PREFS_KEY, {}),
-  }))
+  const [prefs, setPrefs] = useState<SoundPrefs>(loadSoundPrefs)
   const prefsRef = useRef(prefs)
   prefsRef.current = prefs
 

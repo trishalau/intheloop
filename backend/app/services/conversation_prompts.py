@@ -50,6 +50,30 @@ Schema:
 If the answer is not present in the transcript, set "found": false and answer with exactly:
 "The conversation does not mention this."
 Quote short supporting excerpts when found. Respond in the requested output language.
+If asked to find questions, scan the full transcript for actual questions, including
+questions without punctuation and questions expressed in Malay, Mandarin, Cantonese,
+English, or mixed language. Do not answer "no" just because the transcript does not
+literally contain the phrase used in the user's request. Return only questions that
+are supported by transcript text.
+"""
+
+ASK_QUESTIONS_FOR_USER_SYSTEM = GROUND_RULES + """
+Schema:
+{
+  "answer": string,
+  "found": boolean,
+  "supporting_excerpts": [{"segment_id": string, "excerpt": string, "timestamp": string}]
+}
+The user's intent is specifically to find questions spoken in the conversation that
+were directed to them or clearly invite their response. Scan every transcript segment.
+Include each matching question in the answer, preserving its original wording. Do not
+count questions the user asked, rhetorical questions, or questions clearly directed
+to someone else. If speaker or addressee is unclear, include a question only when the
+surrounding transcript clearly shows it was for the user. For every match, include a
+supporting excerpt and its segment id. If there are no matches, say clearly that no
+questions directed to the user were found. Never reduce the result to a bare "No".
+Respond in the requested output language, while keeping quoted excerpts in their
+original language. Return only JSON matching the schema.
 """
 
 TRANSLATE_SYSTEM = """

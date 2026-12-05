@@ -112,7 +112,7 @@
       "privacyNote": "Your microphone audio is sent to the intheloop. service to recognise sounds, and is never recorded or stored. Stop listening at any time.",
       "groups": {
         "door": "Door and visitors",
-        "phonesAppliances": "Phones and appliances",
+        "ringingAndAlarms": "Ringing and alarms",
         "people": "People"
       },
       "consent": "HearHome is an everyday awareness assistant, not an emergency alarm."
@@ -121,7 +121,7 @@
       "name": "TalkTogether",
       "description": "Be part of every conversation.",
       "recognitionLanguage": "Recognition language",
-      "consentReminder": "Please let everyone know this conversation is being transcribed. The microphone only starts when you press Start.",
+      "consentReminder": "Tell everyone before starting: Mix streams live microphone audio to Google Gemini for transcription. Audio is sent only after you press Start.",
       "recognitionUnsupported": "Live speech recognition is not supported in this browser. Chrome or Edge is recommended.",
       "recognitionError": "Speech recognition could not start. Check your connection and microphone permission, or try Chrome or Edge. Browser error:",
       "recognitionDenied": "Microphone access was blocked. Allow microphone access for this site in your browser settings, then try again.",
@@ -180,6 +180,23 @@
       },
       "aiUnavailable": "AI features need a Gemini API key configured on the server.",
       "aiRequestFailed": "The AI request failed. Please try again.",
+      "translateTo": {
+        "en": "Translate to English",
+        "ms": "Translate to Malay",
+        "zh": "Translate to Chinese"
+      },
+      "showTranslation": "Show translation",
+      "hideTranslation": "Hide translation",
+      "translating": "Translating…",
+      "translationLabel": "Translation",
+      "translationTargetEnglish": "English",
+      "translationTargetMalay": "Malay",
+      "translationTargetChinese": "Chinese",
+      "translationFailed": "Could not translate this caption. Try again.",
+      "translateAll": "Translate all",
+      "translateAllKeepOn": "Translate all & keep on",
+      "autoTranslateOn": "Auto-translate is on (turn off)",
+      "translatingAll": "Translating all…",
       "endedTitle": "Conversation ended",
       "segments": "segments",
       "finalSummary": "Final summary",
@@ -187,10 +204,10 @@
       "copyTranscript": "Copy transcript",
       "newConversation": "New conversation",
       "transcriptReview": "Transcript",
-      "privacyNote": "Speech is transcribed in your browser and sent to the AI service only when you request a summary or ask a question. Nothing is saved unless you choose to.",
-      "languageAfterStart": "You can change the recognition language any time during the conversation.",
-      "mixLanguage": "Mix (all languages)",
-      "mixHint": "Recognition rotates through English, Malay, Mandarin and Cantonese so mixed conversations are captured."
+      "privacyNote": "When Mix is selected, live microphone audio is streamed to Gemini and may be used to improve Google products on the free tier. The app keeps the transcript on this device unless you request a translation, AI summary or answer.",
+      "languageAfterStart": "Mix automatically detects English, Malay, Mandarin and Cantonese, including when speakers switch languages.",
+      "mixLanguage": "Mix (automatic language detection)",
+      "mixHint": "Mix guides Gemini toward English, Malay, Mandarin and Cantonese, including when you switch languages."
     },
     "sign-bridge": {
       "name": "SignBridge",
