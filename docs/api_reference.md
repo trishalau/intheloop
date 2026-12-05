@@ -185,6 +185,28 @@ Body: `{ message (≤1000 chars), mode: "improve"|"clearer"|"polite"|"shorten" }
 
 ---
 
+## Implemented (Phase 4) — ASL recognition
+
+### `GET /api/signs/capabilities`
+
+Honest provider availability: `{ available, provider, model, modes:
+{ recorded_video, live_streaming }, error }`. `available` is false with
+a clear reason until `SIGN_SPEAK_API_KEY` is set.
+
+### `POST /api/signs/recognise`
+
+`multipart/form-data` with `file` (webm/mp4/mov, ≤60 MB, ≤60 s) →
+proxied to Sign-Speak (base64, `X-api-key`, BLOCKING + batch polling)
+→ `{ data: { provider, model, segments: [{ text, startTimeSec,
+endTimeSec, confidence, finished }], feedbackId } }`.
+
+**Errors:** 400 (no file / bad type / empty), 413 (too large),
+422 ("No signs were recognised"), 502 `ASL_PROVIDER_ERROR` (rejected
+key / quota / provider failure — mapped to user-facing messages),
+503 `ASL_UNAVAILABLE` (no key configured). Never fabricated results.
+
+---
+
 ## Prepared stubs (return 501 until their phase)
 
 | Endpoint | Method | Feature | Phase |
@@ -220,5 +242,5 @@ Body: `{ message (≤1000 chars), mode: "improve"|"clearer"|"polite"|"shorten" }
 ```bash
 cd backend
 source .venv/bin/activate
-python -m pytest tests/ -v      # 69 tests incl. YAMNet inference + conversation AI routes
+python -m pytest tests/ -v      # 82 tests incl. YAMNet inference, conversation AI + ASL routes
 ```

@@ -7,7 +7,7 @@
 | 1 | Project foundation & application architecture | ✅ complete |
 | 2 | HearHome sound recognition + SignBridge ASL revision | ✅ complete |
 | 3 | TalkTogether + SpeakForMe | ✅ complete |
-| 4 | SignBridge ASL dictation via external provider | planned |
+| 4 | SignBridge ASL recognition (Record & Translate) | ✅ complete |
 | 5 | VoiceBridge, ClearVisit & QueueSense | planned |
 | 6 | Platform integration, accessibility refinement, deployment | planned |
 | 7 | Real-user validation, bug fixing, hackathon submission | planned |
@@ -83,7 +83,19 @@ continuous AI topic detection; translation display modes in
 TalkTogether (backend endpoint ready, UI in Phase 5 with VoiceBridge);
 Whisper fallback (Phase 5).
 
-## Phase 4 — SignBridge
+## Phase 4 — SignBridge (complete)
+
+**Delivered:** Record & Translate ASL recognition via Sign-Speak
+(server-side proxy with the SDK-verified schema: X-api-key, base64
+payload, BLOCKING + batch polling); video upload fallback; message
+composer with edit/undo/remove-last/copy/speak/share/full-screen/
+translation/AI-improve; honest unavailability without credentials;
+live-streaming documented as not implemented (client-key conflict).
+82 backend + 54 frontend tests; docs/signbridge.md.
+**Blocked:** live recognition testing until a SIGN_SPEAK_API_KEY is
+added to backend/.env.
+
+## Phase 4 (original plan) — SignBridge
 
 1. Register a Sensifai account, obtain an API key, measure real latency.
 2. Implement `SensifaiProvider` behind `POST /api/signs/recognise`

@@ -35,6 +35,7 @@ class BaseConfig:
     # ASL recognition providers (Phase 4)
     ASL_PROVIDER = os.environ.get("ASL_PROVIDER", "")
     SIGN_SPEAK_API_KEY = os.environ.get("SIGN_SPEAK_API_KEY", "")
+    SIGN_SPEAK_MODEL = os.environ.get("SIGN_SPEAK_MODEL", "SLR.2.sm")
     SENSIFAI_API_KEY = os.environ.get("SENSIFAI_API_KEY", "")
 
     # Uploads

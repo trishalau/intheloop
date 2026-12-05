@@ -112,7 +112,22 @@ Blog: <https://deepmind.google/blog/putting-sign-language-ai-into-users-hands/>
 SL2T ships only as a built-in Pixel/Gboard feature. **No public API and
 no downloadable model** — confirmed. Not usable for third parties.
 
-## Recommendation
+## Phase 4 update — Sign-Speak SDK verified & integrated
+
+The SDK source (sign-speak-react-sdk v0.7.3, `src/network/rest.ts`)
+provided the machine-verifiable schema the docs portal hid behind
+JS-rendering: `POST https://api.sign-speak.com/recognize-sign` with
+`X-api-key` (not Bearer), base64 `payload`, `single_recognition_mode`,
+`request_class: BLOCKING`, model `SLR.2.sm`; 202 → poll
+`GET /recognize-sign/{batch_id}`; responses are
+`RecognitionResult { prediction: [{ prediction, confidence (log-prob), ... }] }`.
+Streamed mode is `wss://api.sign-speak.com/stream-recognize-sign` with
+the key in the first message — requires a client-side key, so we
+implemented the REST/recorded path through a backend proxy instead.
+Integrated in Phase 4; live recognition blocked only on a
+`SIGN_SPEAK_API_KEY` credential.
+
+## Recommendation (original)
 
 | Priority | Provider | Why |
 | --- | --- | --- |

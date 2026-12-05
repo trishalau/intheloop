@@ -71,11 +71,17 @@ def capabilities():
         "activity_store": False,  # requires accounts/DB (later phase)
         "settings_store": False,  # local storage in Phase 1
     }
+    from app.services.asl_service import get_asl_service
+
+    asl_status = get_asl_service().status()
+    features["sign_recognise"] = asl_status["available"]
+
     return ok(
         {
             "gemini": gemini.configured,
             "database": False,  # no remote DB wired yet
             "sound_model": sound_status,
+            "asl_provider": asl_status,
             "features": features,
         }
     )

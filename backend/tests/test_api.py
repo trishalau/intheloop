@@ -66,7 +66,6 @@ class TestFutureRoutes:
         "/api/voice-messages/process",
         "/api/appointments/summarise",
         "/api/queue/match",
-        "/api/signs/recognise",
     ]
 
     @pytest.mark.parametrize("route", POST_ROUTES)

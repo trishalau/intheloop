@@ -111,11 +111,17 @@ export const api = {
     })
   },
 
-  async uploadFile<T>(path: string, file: File | Blob, signal?: AbortSignal): Promise<T> {
+  async uploadFile<T>(path: string, file: File | Blob, signal?: AbortSignal, filename?: string): Promise<T> {
     const form = new FormData()
-    const filename = file instanceof File ? file.name : `chunk.webm`
-    form.append('file', file, filename)
+    const name = filename ?? (file instanceof File ? file.name : 'chunk.webm')
+    form.append('file', file, name)
     const body = await request<Envelope<T>>(path, { method: 'POST', body: form, isFile: true, signal })
+    return body.data as T
+  },
+
+  /** GET an endpoint that returns the standard envelope. */
+  async get<T>(path: string, signal?: AbortSignal, timeoutMs = 8000): Promise<T> {
+    const body = await request<Envelope<T>>(path, { signal, timeoutMs })
     return body.data as T
   },
 }

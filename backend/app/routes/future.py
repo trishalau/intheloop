@@ -25,7 +25,6 @@ ROUTE_PLAN = {
     "/voice-messages/process": ("voice message processing", "Phase 5"),
     "/appointments/summarise": ("appointment summarisation", "Phase 5"),
     "/queue/match": ("queue number matching", "Phase 5"),
-    "/signs/recognise": ("ASL sign recognition", "Phase 4"),
 }
 
 for route, (feature, phase) in ROUTE_PLAN.items():

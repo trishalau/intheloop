@@ -1,11 +1,12 @@
 # InTheLoop — Architecture
 
-Status: **Phase 3 complete.** This document records the architecture,
+Status: **Phase 4 complete.** This document records the architecture,
 feasibility findings and known risks. Phase 2 added real YAMNet sound
 classification (HearHome) and the SignBridge ASL revision. Phase 3
 added the shared speech recognition engine, TalkTogether (live
 captions + Gemini Catch Me Up/Q&A) and the SpeakForMe three-mode
-communication experience.
+communication experience. Phase 4 added SignBridge's ASL recognition
+(Record & Translate via the Sign-Speak provider, proxied server-side).
 
 ## 1. System overview
 
@@ -61,7 +62,7 @@ dashboard, Tools and Activity all read from it — no duplicated module data.
 | `storageService.ts` | **functional** | namespaced localStorage with failure guards |
 | `speechRecognitionService.ts` | **functional** | Web Speech API engine: interim/final segments, auto-recovery, pause/resume, language switching |
 | `soundRecognitionService.ts` | **functional** | chunked capture, smoothing, cooldowns, events |
-| `signRecognitionService.ts` | provider abstraction | ASL provider interface, Phase 4 integration |
+| `signRecognitionService.ts` | **functional** | Record & Translate via backend proxy; honest live-mode unavailability |
 | `aiService.ts` | probe only | reads backend `/api/capabilities` |
 
 ### Internationalisation
@@ -209,3 +210,8 @@ SignBridge is now an ASL dictation and message composition assistant
   distinguish confirmed decisions from proposals.
 - **Phase 3:** `python-dotenv` finally wired into config (Phase 1
   oversight — `.env` was never loaded).
+- **Phase 4:** Sign-Speak REST recognition proxied server-side
+  (X-api-key, base64, BLOCKING + batch polling — schema verified from
+  their SDK source); the client never holds ASL credentials. Live
+  streaming deliberately not implemented (needs an embedded client
+  key).

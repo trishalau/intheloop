@@ -1,18 +1,27 @@
 /**
- * Sign recognition service (SignBridge, Phase 2+).
+ * Sign recognition service (SignBridge, Phase 4).
  *
- * ASL-to-text dictation is delegated to pluggable providers. Phase 2
- * defines the provider interface and an explicit unavailable state —
- * no provider is connected yet (Phase 4 integration; see
- * docs/asl_provider_research.md). No translations are ever simulated.
+ * ASL-to-text recognition runs through OUR backend proxy
+ * (POST /api/signs/recognise), which holds the Sign-Speak API key
+ * server-side and forwards recorded video. Two modes:
+ *
+ * - Record & Translate: MediaRecorder video clip → backend → provider.
+ *   Fully implemented; available whenever the backend has credentials.
+ * - Live Signing: NOT implemented — Sign-Speak's WebSocket streaming
+ *   requires a client-side key path we deliberately avoid. Reported
+ *   honestly as unavailable.
+ *
+ * No recognition results are ever simulated.
  */
+
+import { api } from './api'
 
 export type AslProviderId = 'sign-speak' | 'sensifai' | 'local'
 
 export interface AslRecognitionResult {
   /** Final, committed text for this recognition segment. */
   text: string
-  /** Provider confidence when available (0..1). */
+  /** Provider confidence when genuinely supplied (log-prob — raw value). */
   confidence?: number
   /** Timestamp (ISO 8601). */
   timestamp: string
@@ -22,81 +31,99 @@ export interface AslRecognitionResult {
 
 export type AslProviderStatus = 'unavailable' | 'ready' | 'active' | 'error'
 
-export interface AslProvider {
-  /** Stable provider identifier. */
-  readonly id: AslProviderId
-  /** Human-readable provider name. */
-  readonly label: string
-  /** Current status — honest, never faked. */
-  readonly status: AslProviderStatus
-  /** Why the provider is unavailable, when it is. */
-  readonly unavailableReason?: string
-
-  /** Initialise the provider (credentials, sessions). */
-  initialise(): Promise<boolean>
-  /** Start a recognition session on the given stream. */
-  startRecognition(stream: MediaStream): Promise<boolean>
-  /** Subscribe to interim + final results. */
-  onResult(listener: (result: AslRecognitionResult) => void): () => void
-  /** Stop recognition and release provider resources (not the stream). */
-  stopRecognition(): void
-  /** Last error, if any. */
-  getLastError(): string | null
+export interface AslCapabilities {
+  available: boolean
+  provider: string
+  model: string
+  modes: { recorded_video: boolean; live_streaming: boolean }
+  error: string | null
 }
 
-/**
- * Base provider: unimplemented, honest unavailable state. Real providers
- * (Sign-Speak primary) subclass this in Phase 4 with actual API calls.
- */
-class UnavailableAslProvider implements AslProvider {
-  readonly id: AslProviderId = 'local'
-  readonly label = 'Not connected'
-  readonly status: AslProviderStatus = 'unavailable'
-  private listeners = new Set<(r: AslRecognitionResult) => void>()
-
-  readonly unavailableReason =
-    'ASL recognition is not connected yet. It will be integrated with an external provider in Phase 4.'
-
-  async initialise(): Promise<boolean> {
-    return false
-  }
-
-  async startRecognition(_stream: MediaStream): Promise<boolean> {
-    return false
-  }
-
-  onResult(listener: (result: AslRecognitionResult) => void): () => void {
-    this.listeners.add(listener)
-    return () => this.listeners.delete(listener)
-  }
-
-  stopRecognition(): void {
-    /* nothing to stop — never active */
-  }
-
-  getLastError(): string | null {
-    return null
-  }
+export interface RecogniseVideoResponse {
+  provider: string
+  model: string
+  segments: {
+    text: string
+    startTimeSec: number | null
+    endTimeSec: number | null
+    confidence: number | null
+    finished: boolean
+  }[]
+  feedbackId?: string
 }
+
+type ResultListener = (result: AslRecognitionResult) => void
+type StatusListener = (status: AslProviderStatus) => void
 
 const signRecognitionService = {
-  provider: null as AslProvider | null,
+  status: 'unavailable' as AslProviderStatus,
+  capabilities: null as AslCapabilities | null,
+  unavailableReason: 'ASL recognition availability has not been checked yet.',
+  resultListeners: new Set<ResultListener>(),
+  statusListeners: new Set<StatusListener>(),
 
-  /** Get the active provider, lazily creating the (unavailable) default. */
-  getProvider(): AslProvider {
-    if (!this.provider) this.provider = new UnavailableAslProvider()
-    return this.provider
+  onResult(listener: ResultListener): () => void {
+    this.resultListeners.add(listener)
+    return () => this.resultListeners.delete(listener)
   },
 
-  /** Select a provider by id (Phase 4 will register real providers). */
-  setProvider(provider: AslProvider) {
-    if (this.provider?.status === 'active') this.provider.stopRecognition()
-    this.provider = provider
+  onStatus(listener: StatusListener): () => void {
+    this.statusListeners.add(listener)
+    listener(this.status)
+    return () => this.statusListeners.delete(listener)
   },
 
-  /** Honest capability report for the UI. */
-  isRecognitionAvailable(): boolean {
-    return this.getProvider().status === 'ready' || this.getProvider().status === 'active'
+  setStatus(s: AslProviderStatus, reason?: string) {
+    this.status = s
+    if (reason !== undefined) this.unavailableReason = reason
+    this.statusListeners.forEach((l) => l(s))
+  },
+
+  /** Probe the backend for actual provider availability (honest). */
+  async checkAvailability(): Promise<AslCapabilities | null> {
+    try {
+      const caps = await api.get<AslCapabilities>('/api/signs/capabilities')
+      this.capabilities = caps
+      if (caps.available) {
+        this.setStatus('ready', undefined)
+      } else {
+        this.setStatus('unavailable', caps.error ?? 'ASL recognition is not configured on the server.')
+      }
+      return caps
+    } catch {
+      this.capabilities = null
+      this.setStatus('unavailable', 'Could not reach the intheloop. service.')
+      return null
+    }
+  },
+
+  /** Live streaming recognition — not implemented (honest). */
+  isLiveStreamingAvailable(): boolean {
+    return this.capabilities?.modes?.live_streaming === true
+  },
+
+  /**
+   * Recognise a recorded signing video. The blob comes from MediaRecorder
+   * (webm) or a user upload. Returns the recognised segments; throws with
+   * a user-friendly message on failure.
+   */
+  async recogniseVideo(blob: Blob): Promise<AslRecognitionResult[]> {
+    if (this.status !== 'ready' && this.status !== 'active') {
+      throw new Error(this.unavailableReason)
+    }
+    const response = await api.uploadFile<RecogniseVideoResponse>('/api/signs/recognise', blob, undefined, 'signing.webm')
+    const results: AslRecognitionResult[] = (response.segments ?? []).map((seg) => ({
+      text: seg.text,
+      confidence: seg.confidence ?? undefined,
+      timestamp: new Date().toISOString(),
+      interim: false,
+    }))
+    results.forEach((r) => this.resultListeners.forEach((l) => l(r)))
+    return results
+  },
+
+  reset() {
+    this.resultListeners.clear()
   },
 }
 
