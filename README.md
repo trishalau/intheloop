@@ -107,7 +107,7 @@ python run.py               # backend  → http://localhost:8000
 | `PORT` | backend | Listen port (default 8000) |
 | `SECRET_KEY` | backend | Set a random value in production |
 | `GEMINI_API_KEY` | backend | Enables AI features: Catch Me Up, Q&A, translation, writing help |
-| `GEMINI_MODEL` | backend | Defaults to `gemini-2.0-flash` |
+| `GEMINI_MODEL` | backend | Defaults to `gemini-4-hydrogen (with automatic fallback to 4-neon / 2.5-flash)` |
 | `FRONTEND_URL` | backend | Allowed CORS origin |
 | `SUPABASE_*` | backend | Unused so far; backend starts without them |
 | `SENSIFAI_API_KEY`, `SIGN_SPEAK_API_KEY` | backend | ASL recognition (Phase 4) — see docs/asl_provider_research.md |

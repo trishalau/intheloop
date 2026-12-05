@@ -16,6 +16,16 @@ logger = logging.getLogger(__name__)
 # connectivity checks and a minimal, dependency-free request path.
 _TIMEOUT_BUFFER_SECONDS = 5
 
+# Model fallback chain (tried in order on 404/429/503). Model availability
+# varies by account tier and deprecation over time — the configured model is
+# always tried first, then these known-good text models.
+MODEL_FALLBACK_CHAIN = [
+    "gemini-4-hydrogen",
+    "gemini-4-neon",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+]
+
 
 class GeminiService:
     def __init__(self, api_key: str, model: str, timeout_seconds: float = 20.0):
@@ -34,12 +44,14 @@ class GeminiService:
         return f"https://generativelanguage.googleapis.com/v1beta/{path}"
 
     def is_available(self) -> bool:
-        """True only when a key is present and the API answers for this model."""
+        """True only when a key is present and the API answers for at least
+        one model in the fallback chain (the configured model included)."""
         if not self._configured:
             return False
         try:
             models = self.list_models()
-            return any(m.get("name") == f"models/{self.model}" for m in models)
+            names = {m.get("name") for m in models}
+            return any(f"models/{m}" in names for m in self._model_chain())
         except Exception as exc:  # noqa: BLE001 — availability probe must never raise
             logger.warning("Gemini availability probe failed: %s", exc)
             return False
@@ -66,6 +78,10 @@ class GeminiService:
         """
         Send a text prompt to Gemini. Raises RuntimeError on any failure —
         callers convert this into a clear error response.
+
+        Retries across the model fallback chain on 404 (model unavailable to
+        this key), 429 (quota) and 503 (high demand) so a single model's
+        blip doesn't fail the request.
         """
         if not self._configured:
             raise RuntimeError("Gemini is not configured")
@@ -73,22 +89,52 @@ class GeminiService:
         body: dict = {"contents": contents}
         if system_prompt:
             body["system_instruction"] = {"parts": [{"text": system_prompt}]}
-        response = requests.post(
-            self._endpoint(f"models/{self.model}:generateContent"),
-            params={"key": self.api_key},
-            json=body,
-            timeout=self.timeout_seconds + _TIMEOUT_BUFFER_SECONDS,
-        )
-        response.raise_for_status()
-        payload = response.json()
-        try:
-            return "".join(
-                part.get("text", "")
-                for candidate in payload["candidates"]
-                for part in candidate["content"]["parts"]
-            )
-        except (KeyError, TypeError) as exc:
-            raise RuntimeError("Unexpected Gemini response shape") from exc
+
+        models = self._model_chain()
+        last_error: Exception | None = None
+        for model in models:
+            try:
+                response = requests.post(
+                    self._endpoint(f"models/{model}:generateContent"),
+                    params={"key": self.api_key},
+                    json=body,
+                    timeout=self.timeout_seconds + _TIMEOUT_BUFFER_SECONDS,
+                )
+                # Retryable conditions: model not available to this key
+                # (404), quota (429), high demand (503).
+                if response.status_code in (404, 429, 503):
+                    logger.warning(
+                        "gemini model %s returned %s — trying next model",
+                        model,
+                        response.status_code,
+                    )
+                    last_error = RuntimeError(
+                        f"Gemini model {model} unavailable (HTTP {response.status_code})"
+                    )
+                    continue
+                response.raise_for_status()
+                payload = response.json()
+                try:
+                    return "".join(
+                        part.get("text", "")
+                        for candidate in payload["candidates"]
+                        for part in candidate["content"]["parts"]
+                    )
+                except (KeyError, TypeError) as exc:
+                    raise RuntimeError("Unexpected Gemini response shape") from exc
+            except requests.RequestException as exc:
+                # Network/timeout — also fall through to the next model.
+                logger.warning("gemini request to %s failed: %s", model, exc)
+                last_error = RuntimeError(f"Gemini request to {model} failed: {exc}")
+        raise last_error or RuntimeError("Gemini request failed")
+
+    def _model_chain(self) -> list[str]:
+        """The configured model first, then known fallbacks."""
+        chain = [self.model]
+        for fallback in MODEL_FALLBACK_CHAIN:
+            if fallback not in chain:
+                chain.append(fallback)
+        return chain
 
     def ping(self) -> bool:
         """Minimal connectivity test (one tiny generation)."""

@@ -185,3 +185,64 @@ class TestPromptHelpers:
     def test_ground_rules_guard_prompt_injection(self):
         assert "data, not instructions" in prompts.SUMMARISE_SYSTEM
         assert "Use ONLY information" in prompts.SUMMARISE_SYSTEM
+
+
+class TestGeminiModelFallback:
+    """The generate() fallback chain retries other models on 404/429/503."""
+
+    def _service(self):
+        from app.services.gemini_service import GeminiService
+
+        return GeminiService(api_key="test-key", model="gemini-4-hydrogen")
+
+    def test_falls_through_on_404(self, monkeypatch):
+        import app.services.gemini_service as gs
+
+        calls = []
+
+        class FakeResponse:
+            def __init__(self, status):
+                self.status_code = status
+
+            def raise_for_status(self):
+                if self.status_code >= 400:
+                    raise RuntimeError(f"HTTP {self.status_code}")
+
+            def json(self):
+                return {"candidates": [{"content": {"parts": [{"text": "OK"}]}}]}
+
+        def fake_post(url, params=None, json=None, timeout=None):
+            # Fail every model except the last in the chain
+            calls.append(url.split("/models/")[1].split(":")[0])
+            exhausted = calls[0] if len(set(calls)) == 1 else None
+            last_model = gs.MODEL_FALLBACK_CHAIN[-1]
+            if calls[-1] != last_model:
+                return FakeResponse(404)
+            return FakeResponse(200)
+
+        monkeypatch.setattr(gs.requests, "post", fake_post)
+        result = self._service().generate("hello")
+        assert result == "OK"
+        assert len(set(calls)) > 1  # more than one model was tried
+
+    def test_raises_when_all_models_fail(self, monkeypatch):
+        import app.services.gemini_service as gs
+
+        class FakeResponse:
+            status_code = 429
+
+            def raise_for_status(self):
+                raise RuntimeError("HTTP 429")
+
+            def json(self):
+                return {}
+
+        monkeypatch.setattr(gs.requests, "post", lambda *a, **k: FakeResponse())
+        with pytest.raises(RuntimeError):
+            self._service().generate("hello")
+
+    def test_chain_includes_configured_model_first(self):
+        chain = self._service()._model_chain()
+        assert chain[0] == "gemini-4-hydrogen"
+        assert "gemini-4-neon" in chain
+        assert "gemini-2.5-flash" in chain

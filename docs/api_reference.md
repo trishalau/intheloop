@@ -56,7 +56,7 @@ Non-secret runtime configuration. Never returns keys.
     "appName": "intheloop.",
     "apiVersion": "0.1.0",
     "environment": "development",
-    "geminiModel": "gemini-2.0-flash",
+    "geminiModel": "gemini-4-hydrogen",
     "corsOrigins": ["http://localhost:5173"]
   }
 }

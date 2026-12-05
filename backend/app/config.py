@@ -25,8 +25,8 @@ class BaseConfig:
 
     # Gemini
     GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-    GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash")
-    GEMINI_TIMEOUT_SECONDS = float(os.environ.get("GEMINI_TIMEOUT_SECONDS", "20"))
+    GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen")
+    GEMINI_TIMEOUT_SECONDS = float(os.environ.get("GEMINI_TIMEOUT_SECONDS", "15"))
 
     # Supabase / database
     SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
