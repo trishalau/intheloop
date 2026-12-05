@@ -117,3 +117,39 @@ describe('matching rules', () => {
     expect(matchQueue('A105', { queueIds: [], counters: [] }).verdict).toBe('none')
   })
 })
+
+describe('letter + single number combos (regression: A1, B23, a satu)', () => {
+  it('parses compact attached forms anywhere in the sentence', () => {
+    expect(parseAnnouncement('A1').queueIds).toEqual(['A1'])
+    expect(parseAnnouncement('now serving A1').queueIds).toEqual(['A1'])
+    expect(parseAnnouncement('serving B23').queueIds).toEqual(['B23'])
+    expect(parseAnnouncement('A105').queueIds).toEqual(['A105'])
+  })
+
+  it('parses capital letter + spoken single digit', () => {
+    expect(parseAnnouncement('A satu').queueIds).toEqual(['A1'])
+    expect(parseAnnouncement('now serving A one').queueIds).toEqual(['A1'])
+    expect(parseAnnouncement('B dua').queueIds).toEqual(['B2'])
+  })
+
+  it('parses spoken letter + digit after calling verbs', () => {
+    expect(parseAnnouncement('calling a one').queueIds).toEqual(['A1'])
+    expect(parseAnnouncement('nombor a satu').queueIds).toEqual(['A1'])
+  })
+
+  it('matches user A1 against announced A1 as confirmed', () => {
+    expect(matchQueue('A1', parseAnnouncement('now serving A1')).verdict).toBe('confirmed')
+    expect(matchQueue('A1', parseAnnouncement('calling a one')).verdict).toBe('confirmed')
+    expect(matchQueue('A1', parseAnnouncement('A satu')).verdict).toBe('confirmed')
+  })
+
+  it('rejects letter mismatches for single-digit ids', () => {
+    expect(matchQueue('A1', parseAnnouncement('serving B1')).verdict).toBe('possible')
+    expect(matchQueue('A1', parseAnnouncement('serving A2')).verdict).toBe('none')
+  })
+
+  it('lowercase separated "a 1" without queue context stays an article', () => {
+    // "wait a 1 minute" — not a queue call.
+    expect(parseAnnouncement('please wait a 1 minute').queueIds).toEqual([])
+  })
+})

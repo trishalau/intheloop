@@ -176,6 +176,12 @@ const QUEUE_CONTEXT = /\b(queue|number|nombor|tiket|号码|号|排队)\b/i
  * words are converted; the queue/counter context decides the role.
  */
 export function parseAnnouncement(rawText: string): ParsedAnnouncement {
+  // A capital single letter directly attached to digits ("A1", "B23") is a
+  // queue prefix, never the article — remember those positions.
+  const capitalPrefixPositions = new Set<number>()
+  for (const match of rawText.matchAll(/\b([A-Z])\s*(?=\d)/g)) {
+    capitalPrefixPositions.add(match.index + match[0].indexOf(match[1]))
+  }
   const text = rawText.toLowerCase().replace(/[,.\n]/g, ' ')
   const queueIds: string[] = []
   const counters: number[] = []
@@ -198,12 +204,21 @@ export function parseAnnouncement(rawText: string): ParsedAnnouncement {
   const tokens = text.split(/\s+/).filter(Boolean)
 
   // First: pure "A105" / "a105" / "A 105" compact forms.
-  const compact = [...text.matchAll(/\b([a-z])\s*(\d{1,4})\b/g)]
+  const compact = [...text.matchAll(/(?:^|\s)([a-z])(\s*)(\d{1,4})\b/g)]
   for (const match of compact) {
     const prefix = match[1]
-    // Skip when this is actually a counter phrase or a common word.
-    if (['i', 'a', 'an', 'the'].includes(prefix) && match[2].length < 2 && !QUEUE_CONTEXT.test(text)) continue
-    queueIds.push(`${prefix.toUpperCase()}${match[2]}`)
+    const gap = match[2]
+    const digits = match[3]
+    // The article "a" only reads as the article when separated by a space
+    // from a short number ("a 1" in "have a 1 minute wait"). Attached or
+    // capitalised forms ("a105", "A1") are queue prefixes; long numbers
+    // ("a 105") are prefix-like too.
+    if (prefix === 'a' && gap.length > 0 && digits.length < 2 && !QUEUE_CONTEXT.test(text)) {
+      // Lowercase separated "a 1" — likely the article; skip only when no
+      // queue-calling context exists.
+      if (!/\b(calling|serving|nombor|tiket|queue|number|sila)\b/.test(text)) continue
+    }
+    queueIds.push(`${prefix.toUpperCase()}${digits}`)
   }
 
   // Word-number forms: "a one zero five", "seratus lima", "queue one fifteen".
@@ -250,20 +265,40 @@ export function parseAnnouncement(rawText: string): ParsedAnnouncement {
       }
       const run = tokens.slice(i, j).filter((w) => !isSkippable(w))
       const runLen = j - i
+      const runValue = wordsToNumber(tokens.slice(i, j).filter((w) => !isSkippable(w)))
       // Single letter immediately before the run = prefix (e.g. "A one zero
-      // five"). "a" counts as a prefix when the run is multi-token or the
-      // value is ≥10 (a single "a five" is more likely the article).
+      // five"). The article-vs-prefix ambiguity for "a": treat it as a
+      // prefix when the run is multi-token, the value is >= 10, the word
+      // before it is a queue-calling verb ("calling a one", "nombor a satu"),
+      // or the letter was capitalised in the original text.
       let prefix = ''
       if (i > 0 && /^[a-z]$/.test(tokens[i - 1]) && !QUEUE_CONTEXT.test(tokens[i - 1])) {
         const prevIsArticle = tokens[i - 1] === 'a'
-        if (!prevIsArticle || runLen >= 2) {
+        const callVerbBefore = i > 1 && /\b(calling|serving|now|nombor|sila|ke|tiket|queue|number|please|next)\b/.test(tokens[i - 2])
+        if (!prevIsArticle || runLen >= 2 || (runValue !== null && runValue >= 10) || callVerbBefore) {
           prefix = tokens[i - 1].toUpperCase()
+        }
+      }
+      // "A satu" / "B dua": capital single letters in the original before a
+      // single Malay digit word are prefixes.
+      if (!prefix && i > 0) {
+        const prevToken = tokens[i - 1]
+        if (prevToken.length === 1 && tokens.slice(i, j).length === 1 && tokens[i] in MALAY_DIGITS) {
+          // check original case at this token position
+          const lowerSoFar = tokens.slice(0, i - 1).join(' ')
+          const idx = lowerSoFar.length === 0 ? 0 : rawText.toLowerCase().indexOf(prevToken, Math.max(0, lowerSoFar.length - 1))
+          if (idx >= 0 && rawText[idx] === prevToken.toUpperCase()) {
+            prefix = prevToken.toUpperCase()
+          }
         }
       }
       // Skip runs that sit inside a counter phrase.
       const inCounter = Array.from({ length: j - i }, (_, k) => i + k).some((idx) => counterTokenIdx.has(idx))
       const n = wordsToNumber(run)
-      if (!inCounter && n !== null && n > 0) {
+      // A bare single-digit number with no prefix and no queue context is
+      // almost never a queue call ("wait a 1 minute") — drop it.
+      const bareSingleDigit = !prefix && runLen === 1 && n !== null && n < 10 && !QUEUE_CONTEXT.test(text)
+      if (!inCounter && n !== null && n > 0 && !bareSingleDigit) {
         queueIds.push(prefix ? `${prefix}${n}` : `${n}`)
       }
       i = j
