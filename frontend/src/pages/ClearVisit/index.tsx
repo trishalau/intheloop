@@ -1,39 +1,98 @@
-import { useState } from 'react'
-import { CalendarCheck, ListChecks, Plus, Volume2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { CalendarCheck, Check, ListChecks, Maximize2, Minimize2, Pause, Play, Plus, Square, Volume2, X } from 'lucide-react'
 import { useI18n } from '@/contexts/I18nContext'
-import { getModule } from '@/config/modules'
 import { useSettings } from '@/contexts/SettingsContext'
+import { getModule } from '@/config/modules'
+import { useSpeechRecognition } from '@/hooks/useSpeechRecognition'
 import { useActivity } from '@/hooks/useActivity'
 import textToSpeechService from '@/services/textToSpeechService'
 import storageService from '@/services/storageService'
+import { api } from '@/services/api'
 import { Card, CardHeader, CardContent } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Select } from '@/components/ui/Select'
 import { TextArea, TextInput } from '@/components/ui/Input'
-import { EmptyState, Alert, PhaseNotice } from '@/components/ui/Feedback'
-import { cn } from '@/utils/helpers'
+import { EmptyState, Alert } from '@/components/ui/Feedback'
+import { StatusPill } from '@/components/shared/StatusPill'
+import { cn, copyToClipboard, formatDuration, formatTimestamp } from '@/utils/helpers'
 
 const TYPE_KEYS = ['clinic', 'banking', 'government', 'customer-service', 'education', 'workplace'] as const
 const STAGE_KEYS = ['before', 'during', 'after'] as const
 
 const NOTES_KEY = 'clear-visit:notes'
+const QUESTIONS_KEY = 'clear-visit:questions'
+const CHECKLIST_KEY = 'clear-visit:checklist'
+
+/** Preset questions by appointment type (from the spec). */
+const PRESET_QUESTIONS: Record<string, string[]> = {
+  clinic: [
+    'Could you explain that again?',
+    'Could you write down the instructions?',
+    'When is my next appointment?',
+    'Is there anything I need to prepare?',
+  ],
+  banking: ['What documents do I need?', 'Are there any additional charges?', 'Could you explain the next step?'],
+  government: ['Which counter should I visit?', 'What documents are required?', 'When will my application be processed?'],
+  'customer-service': ['Could you explain that again?', 'Could you write down the reference number?', 'What are my options?'],
+  education: ['Could you explain that again?', 'What is the deadline?', 'Could you send me the details in writing?'],
+  workplace: ['Could you explain that again?', 'What is expected of me?', 'Could you write down the key points?'],
+}
+
+const DOC_CHECKLIST = ['ic', 'appointment-letter', 'insurance-card', 'pen-and-paper', 'other-docs'] as const
+
+interface AppointmentSummary {
+  insufficient?: boolean
+  overview?: string | null
+  key_information?: string[]
+  agreed_actions?: string[]
+  documents_required?: string[]
+  follow_up_dates?: string[]
+  unresolved_questions?: string[]
+}
 
 export default function ClearVisit() {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   const { settings } = useSettings()
   const { record } = useActivity()
   const mod = getModule('clear-visit')
+  const speech = useSpeechRecognition()
   const [stage, setStage] = useState<(typeof STAGE_KEYS)[number]>('before')
   const [appointmentType, setAppointmentType] = useState<(typeof TYPE_KEYS)[number]>('clinic')
+  const [title, setTitle] = useState('')
+  const [location, setLocation] = useState('')
   const [notes, setNotes] = useState(() => storageService.get<string>(NOTES_KEY, ''))
-  const [questions, setQuestions] = useState<string[]>([])
+  const [questions, setQuestions] = useState<{ text: string; asked: boolean }[]>(() =>
+    storageService.get<{ text: string; asked: boolean }[]>(QUESTIONS_KEY, []),
+  )
   const [questionDraft, setQuestionDraft] = useState('')
+  const [checklist, setChecklist] = useState<Record<string, boolean>>(() => storageService.get<Record<string, boolean>>(CHECKLIST_KEY, {}))
   const [typedResponse, setTypedResponse] = useState('')
+  const [importantNotes] = useState('')
+  const [fullscreenCard, setFullscreenCard] = useState(false)
+  const [summary, setSummary] = useState<AppointmentSummary | null>(null)
+  const [summaryLoading, setSummaryLoading] = useState(false)
+  const [summaryError, setSummaryError] = useState<string | null>(null)
+
+  const transcriptRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    storageService.set(NOTES_KEY, notes)
+  }, [notes])
+  useEffect(() => {
+    storageService.set(QUESTIONS_KEY, questions)
+  }, [questions])
+  useEffect(() => {
+    storageService.set(CHECKLIST_KEY, checklist)
+  }, [checklist])
+
+  useEffect(() => {
+    if (transcriptRef.current) transcriptRef.current.scrollTop = transcriptRef.current.scrollHeight
+  }, [speech.segments, speech.interim])
 
   const addQuestion = () => {
     const q = questionDraft.trim()
     if (!q) return
-    setQuestions((prev) => [...prev, q])
+    setQuestions((prev) => [...prev, { text: q, asked: false }])
     setQuestionDraft('')
     record({
       moduleId: 'clear-visit',
@@ -43,10 +102,13 @@ export default function ClearVisit() {
     })
   }
 
-  const speakResponse = () => {
-    if (!typedResponse.trim()) return
+  const toggleQuestion = (index: number) => {
+    setQuestions((prev) => prev.map((q, i) => (i === index ? { ...q, asked: !q.asked } : q)))
+  }
+
+  const speakQuestion = (text: string) => {
     void textToSpeechService
-      .speak(typedResponse, {
+      .speak(text, {
         lang: settings.ttsLanguage,
         voiceURI: settings.ttsVoiceURI,
         rate: settings.ttsRate,
@@ -54,8 +116,96 @@ export default function ClearVisit() {
       .catch(() => undefined)
   }
 
+  const speakResponse = () => {
+    if (!typedResponse.trim()) return
+    const wasListening = speech.status === 'listening'
+    if (wasListening) speech.pause()
+    void textToSpeechService
+      .speak(typedResponse, {
+        lang: settings.ttsLanguage,
+        voiceURI: settings.ttsVoiceURI,
+        rate: settings.ttsRate,
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (wasListening) speech.resume()
+      })
+    speech.addTypedSegment(typedResponse.trim(), 'you')
+    setTypedResponse('')
+  }
+
+  const generateSummary = async () => {
+    setSummaryLoading(true)
+    setSummaryError(null)
+    try {
+      const result = await api.post<{ summary: AppointmentSummary }>('/api/appointments/summarise', {
+        appointment_type: appointmentType,
+        segments: speech.segments.filter((s) => s.isFinal),
+        important_notes: importantNotes.trim() || undefined,
+        questions: questions.map((q) => q.text),
+        outputLanguage: settings.language,
+      })
+      setSummary(result.summary)
+      record({
+        moduleId: 'clear-visit',
+        activityType: 'appointment-summary',
+        title: title || 'Appointment summary generated',
+        description: `${speech.segments.length} transcript segments summarised.`,
+      })
+    } catch (err) {
+      const status = (err as { status?: number }).status
+      setSummaryError(status === 503 ? t('modules.talk-together.aiUnavailable') : t('modules.talk-together.aiRequestFailed'))
+    } finally {
+      setSummaryLoading(false)
+    }
+  }
+
+  const exportNotes = () => {
+    const lines = [
+      title ? `# ${title}` : '# Appointment',
+      `Type: ${t(`modules.clear-visit.types.${appointmentType}`)}`,
+      location ? `Location: ${location}` : '',
+      '',
+      '## Questions',
+      ...questions.map((q) => `${q.asked ? '[x]' : '[ ]'} ${q.text}`),
+      '',
+      importantNotes ? `## Notes\n${importantNotes}` : '',
+      '',
+      '## Transcript',
+      ...speech.segments.map((s) => `[${formatTimestamp(s.timestamp, language)}] ${s.text}`),
+      '',
+      summary ? '## Summary' : '',
+      ...(summary?.overview ? [summary.overview] : []),
+      ...(summary?.key_information ?? []).map((k) => `- ${k}`),
+      ...(summary?.follow_up_dates ?? []).map((d) => `Follow-up: ${d}`),
+    ].filter(Boolean)
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `intheloop-appointment-${new Date().toISOString().slice(0, 10)}.txt`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  // Full-screen communication preference card
+  if (fullscreenCard) {
+    return (
+      <div className="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center p-8" role="dialog" aria-label={t('modules.clear-visit.prefCard')}>
+        <p className="max-w-4xl text-center text-3xl sm:text-5xl font-bold leading-tight text-ink px-4">
+          {t('modules.clear-visit.prefCardText')}
+        </p>
+        <Button className="mt-10" variant="secondary" size="lg" onClick={() => setFullscreenCard(false)}>
+          <Minimize2 size={20} aria-hidden="true" />
+          {t('modules.speak-for-me.exitFullscreen')}
+        </Button>
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-6">
+      {/* Header */}
       <div className="flex items-start gap-4">
         <span aria-hidden="true" className={cn('grid place-items-center w-14 h-14 rounded-2xl shrink-0', mod.tint.bg)}>
           <mod.icon size={28} className="text-purple-deep" aria-hidden="true" />
@@ -66,7 +216,7 @@ export default function ClearVisit() {
         </div>
       </div>
 
-      <Alert tone="info">{t('modules.clear-visit.disclaimer')}</Alert>
+      {appointmentType === 'clinic' && <Alert tone="info">{t('modules.clear-visit.medicalDisclaimer')}</Alert>}
 
       {/* Stage tabs */}
       <div role="tablist" aria-label={t('modules.clear-visit.name')} className="grid grid-cols-3 gap-2.5">
@@ -86,73 +236,99 @@ export default function ClearVisit() {
         ))}
       </div>
 
+      {/* -- BEFORE -- */}
       {stage === 'before' && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <>
           <Card>
-            <CardHeader title={t('modules.clear-visit.appointmentType')} />
+            <CardHeader title={t('modules.clear-visit.appointmentDetails')} icon={<CalendarCheck size={20} aria-hidden="true" className="text-purple-deep" />} />
             <CardContent>
-              <Select
-                id="cv-type"
-                value={appointmentType}
-                onChange={(e) => setAppointmentType(e.target.value as (typeof TYPE_KEYS)[number])}
-                label={t('modules.clear-visit.appointmentType')}
-              >
-                {TYPE_KEYS.map((key) => (
-                  <option key={key} value={key}>
-                    {t(`modules.clear-visit.types.${key}`)}
-                  </option>
-                ))}
-              </Select>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader title={t('modules.clear-visit.preferences')} />
-            <CardContent>
-              <ul className="flex flex-col gap-2.5 text-sm">
-                {['I lip-read a little — please face me', 'Please write important information down', 'Please speak a little slower'].map(
-                  (pref) => (
-                    <li key={pref} className="flex items-center gap-3 rounded-xl border border-ink/10 bg-surface/50 px-4 py-3">
-                      <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-purple-deep" />
-                      {pref}
-                    </li>
-                  ),
-                )}
-              </ul>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader title={t('modules.clear-visit.notes')} />
-            <CardContent>
-              <TextArea
-                rows={4}
-                value={notes}
-                onChange={(e) => {
-                  setNotes(e.target.value)
-                  storageService.set(NOTES_KEY, e.target.value)
-                }}
-                placeholder={t('modules.clear-visit.notesPlaceholder')}
-                aria-label={t('modules.clear-visit.notes')}
-              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Select
+                  id="cv-type"
+                  label={t('modules.clear-visit.appointmentType')}
+                  value={appointmentType}
+                  onChange={(e) => setAppointmentType(e.target.value as (typeof TYPE_KEYS)[number])}
+                >
+                  {TYPE_KEYS.map((key) => (
+                    <option key={key} value={key}>
+                      {t(`modules.clear-visit.types.${key}`)}
+                    </option>
+                  ))}
+                </Select>
+                <TextInput
+                  placeholder={t('modules.clear-visit.titlePlaceholder')}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  aria-label={t('modules.clear-visit.title')}
+                  id="cv-title"
+                />
+                <TextInput
+                  placeholder={t('modules.clear-visit.locationPlaceholder')}
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  aria-label={t('modules.clear-visit.location')}
+                  id="cv-location"
+                />
+              </div>
+              <div className="mt-4">
+                <TextArea
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder={t('modules.clear-visit.notesPlaceholder')}
+                  aria-label={t('modules.clear-visit.notes')}
+                />
+              </div>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader title={t('modules.clear-visit.questions')} icon={<ListChecks size={20} aria-hidden="true" className="text-purple-deep" />} />
             <CardContent>
+              {/* Preset questions */}
+              <p className="text-sm font-bold text-ink mb-2">{t('modules.clear-visit.presetQuestions')}</p>
+              <div className="flex flex-wrap gap-2 mb-4">
+                {(PRESET_QUESTIONS[appointmentType] ?? []).map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => setQuestions((prev) => (prev.some((x) => x.text === q) ? prev : [...prev, { text: q, asked: false }]))}
+                    className="rounded-xl bg-surface border border-ink/10 px-3.5 py-2 text-sm font-medium text-ink hover:bg-mint-soft/50 transition-colors"
+                  >
+                    <Plus size={14} className="inline mr-1.5" aria-hidden="true" />
+                    {q}
+                  </button>
+                ))}
+              </div>
+
               {questions.length > 0 && (
-                <ol className="mb-4 flex flex-col gap-2.5">
+                <ul className="space-y-2 mb-4">
                   {questions.map((q, i) => (
-                    <li key={q} className="flex items-start gap-3 rounded-xl border border-ink/10 bg-surface/50 px-4 py-3">
-                      <span className="font-bold text-purple-deep" aria-hidden="true">
-                        {i + 1}.
-                      </span>
-                      {q}
+                    <li key={`${q.text}-${i}`} className="flex items-center gap-3 rounded-xl border border-ink/10 bg-surface/50 px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleQuestion(i)}
+                        aria-pressed={q.asked}
+                        className={cn(
+                          'grid place-items-center w-9 h-9 rounded-lg shrink-0 transition-colors',
+                          q.asked ? 'bg-[#2E7D5B] text-white' : 'bg-white border-2 border-ink/20 text-transparent',
+                        )}
+                        aria-label={`${t('modules.clear-visit.markAsked')}: ${q.text}`}
+                      >
+                        <Check size={18} aria-hidden="true" />
+                      </button>
+                      <span className={cn('flex-1 min-w-0 font-medium text-ink', q.asked && 'line-through text-ink-soft')}>{q.text}</span>
+                      <Button size="sm" variant="ghost" onClick={() => speakQuestion(q.text)} aria-label={`${t('common.speak')}: ${q.text}`}>
+                        <Volume2 size={16} aria-hidden="true" />
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setQuestions((prev) => prev.filter((_, j) => j !== i))} aria-label={`${t('common.delete')}: ${q.text}`}>
+                        <X size={16} aria-hidden="true" />
+                      </Button>
                     </li>
                   ))}
-                </ol>
+                </ul>
               )}
+
               <div className="flex items-stretch gap-2">
                 <TextInput
                   value={questionDraft}
@@ -162,6 +338,7 @@ export default function ClearVisit() {
                   }}
                   placeholder={t('modules.clear-visit.questionsPlaceholder')}
                   aria-label={t('modules.clear-visit.questions')}
+                  id="cv-new-question"
                 />
                 <Button onClick={addQuestion} disabled={!questionDraft.trim()} aria-label={t('modules.clear-visit.addQuestion')}>
                   <Plus size={18} aria-hidden="true" />
@@ -169,72 +346,250 @@ export default function ClearVisit() {
               </div>
             </CardContent>
           </Card>
-        </div>
+
+          <Card>
+            <CardHeader title={t('modules.clear-visit.checklist')} />
+            <CardContent>
+              <ul className="grid gap-2.5 sm:grid-cols-2">
+                {DOC_CHECKLIST.map((key) => {
+                  const checked = checklist[key] === true
+                  return (
+                    <li key={key}>
+                      <label className="flex items-center gap-3 rounded-xl border border-ink/10 bg-surface/50 px-4 py-3 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => setChecklist((prev) => ({ ...prev, [key]: !checked }))}
+                          className="h-5 w-5 accent-[#7250A8]"
+                        />
+                        <span className="font-medium text-ink">{t(`modules.clear-visit.checklistItems.${key}`)}</span>
+                      </label>
+                    </li>
+                  )
+                })}
+              </ul>
+            </CardContent>
+          </Card>
+        </>
       )}
 
+      {/* -- DURING -- */}
       {stage === 'during' && (
-        <div className="flex flex-col gap-4">
-          <PhaseNotice phase={t('modules.clear-visit.captionsEmpty')} />
+        <>
+          {/* Communication preference card */}
+          <Card className="bg-mint-soft/30">
+            <CardContent className="flex items-start gap-4">
+              <div className="flex-1">
+                <p className="text-lg font-bold text-ink">{t('modules.clear-visit.prefCard')}</p>
+                <p className="mt-1 text-ink-soft leading-relaxed">{t('modules.clear-visit.prefCardText')}</p>
+              </div>
+              <Button variant="secondary" onClick={() => setFullscreenCard(true)} aria-label={t('modules.speak-for-me.fullscreen')}>
+                <Maximize2 size={18} aria-hidden="true" />
+              </Button>
+            </CardContent>
+          </Card>
+
+          {appointmentType === 'clinic' && <Alert tone="info">{t('modules.clear-visit.duringMedical')}</Alert>}
+
+          {/* Live captions */}
           <Card>
-            <CardHeader title={t('modules.clear-visit.captions')} />
+            <CardHeader
+              title={t('modules.clear-visit.captions')}
+              actions={
+                <div className="flex flex-col items-end gap-2">
+                  <StatusPill state={speech.status === 'listening' ? 'on' : 'off'} pulse={speech.status === 'listening'}>
+                    {speech.status === 'listening' ? t('modules.talk-together.status.listening') : t('modules.talk-together.status.idle')}
+                  </StatusPill>
+                  <span className="text-sm text-ink-soft">{formatDuration(speech.elapsed)}</span>
+                </div>
+              }
+            />
             <CardContent>
-              <div className="min-h-32 rounded-2xl bg-surface p-6 text-xl font-semibold text-ink" aria-live="polite">
-                <EmptyState title={t('modules.clear-visit.captionsEmpty')} />
+              <div className="flex flex-wrap gap-3 mb-3">
+                {speech.status === 'listening' ? (
+                  <>
+                    <Button variant="secondary" onClick={speech.pause}>
+                      <Pause size={18} aria-hidden="true" />
+                      {t('modules.talk-together.pause')}
+                    </Button>
+                    <Button variant="danger" onClick={speech.stop}>
+                      <Square size={18} aria-hidden="true" />
+                      {t('modules.talk-together.end')}
+                    </Button>
+                  </>
+                ) : (
+                  <Button onClick={() => void speech.start(settings.speechLanguage)} disabled={!speech.supported}>
+                    <Play size={18} aria-hidden="true" />
+                    {t('modules.talk-together.start')}
+                  </Button>
+                )}
+              </div>
+              {!speech.supported && <p className="text-sm text-ink-soft mb-3">{t('modules.talk-together.recognitionUnsupported')}</p>}
+              <div
+                ref={transcriptRef}
+                className="h-[40vh] overflow-y-auto flex flex-col gap-2 pr-2"
+                aria-live="polite"
+                aria-label={t('modules.clear-visit.captions')}
+              >
+                {speech.segments.length === 0 && !speech.interim && <EmptyState title={t('modules.clear-visit.captionsEmpty')} />}
+                {speech.segments.map((segment) => {
+                  const isUser = segment.source === 'typed'
+                  return (
+                    <div
+                      key={segment.id}
+                      className={cn(
+                        'max-w-[85%] rounded-2xl px-4 py-2.5',
+                        isUser ? 'self-end bg-purple-deep text-white' : 'self-start bg-surface border border-ink/10',
+                      )}
+                    >
+                      <p className="text-lg leading-relaxed">{segment.text}</p>
+                      <p className={cn('mt-1 text-xs', isUser ? 'text-white/70' : 'text-ink-soft')}>
+                        {isUser ? t('modules.talk-together.you') : formatTimestamp(segment.timestamp, language)}
+                      </p>
+                    </div>
+                  )
+                })}
+                {speech.interim && (
+                  <div className="self-start max-w-[85%] rounded-2xl px-4 py-2.5 bg-surface/60 border border-dashed border-ink/15">
+                    <p className="text-lg leading-relaxed text-ink-soft italic">{speech.interim}…</p>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
+
+          {/* Typed response + questions quick access */}
           <Card>
-            <CardHeader title={t('modules.clear-visit.typedResponse')} />
+            <CardHeader title={t('modules.clear-visit.typeResponse')} />
             <CardContent>
               <TextArea
-                rows={3}
+                rows={2}
                 value={typedResponse}
                 onChange={(e) => setTypedResponse(e.target.value)}
                 placeholder={t('modules.clear-visit.typedResponsePlaceholder')}
-                aria-label={t('modules.clear-visit.typedResponse')}
+                aria-label={t('modules.clear-visit.typeResponse')}
+                className="text-lg"
               />
-              <div className="mt-3">
+              <div className="mt-3 flex flex-wrap gap-3">
                 <Button onClick={speakResponse} disabled={!typedResponse.trim()}>
                   <Volume2 size={18} aria-hidden="true" />
-                  {t('common.speak')}
+                  {t('modules.talk-together.speakAndSend')}
                 </Button>
               </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {stage === 'after' && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card>
-            <CardHeader title={t('modules.clear-visit.summary')} icon={<CalendarCheck size={20} aria-hidden="true" className="text-purple-deep" />} />
-            <CardContent>
-              <EmptyState title={t('modules.clear-visit.summaryEmpty')} />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader title={t('modules.clear-visit.followUp')} />
-            <CardContent>
-              <EmptyState title={t('modules.clear-visit.followUpEmpty')} />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader title={t('modules.clear-visit.actions')} />
-            <CardContent>
-              <EmptyState title={t('modules.clear-visit.actionsEmpty')} />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader title={t('modules.clear-visit.savedNotes')} />
-            <CardContent>
-              {notes.trim() ? (
-                <p className="whitespace-pre-wrap rounded-2xl bg-surface p-4 text-ink">{notes}</p>
-              ) : (
-                <EmptyState title={t('modules.clear-visit.savedNotesEmpty')} />
+              {questions.filter((q) => !q.asked).length > 0 && (
+                <div className="mt-4">
+                  <p className="text-sm font-bold text-ink mb-2">{t('modules.clear-visit.unaskedQuestions')}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {questions
+                      .filter((q) => !q.asked)
+                      .map((q, i) => (
+                        <Button key={i} size="sm" variant="secondary" onClick={() => speakQuestion(q.text)}>
+                          {q.text}
+                        </Button>
+                      ))}
+                  </div>
+                </div>
               )}
             </CardContent>
           </Card>
-        </div>
+        </>
+      )}
+
+      {/* -- AFTER -- */}
+      {stage === 'after' && (
+        <>
+          <Card>
+            <CardHeader title={t('modules.clear-visit.afterTitle')} description={`${speech.segments.length} ${t('modules.talk-together.segments')}`} />
+            <CardContent>
+              <div className="flex flex-wrap gap-3">
+                <Button onClick={() => void generateSummary()} disabled={summaryLoading || speech.segments.length === 0}>
+                  {summaryLoading ? t('common.loading') : t('modules.clear-visit.generateSummary')}
+                </Button>
+                <Button variant="secondary" onClick={exportNotes}>
+                  {t('modules.talk-together.export')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={async () => {
+                    await copyToClipboard(speech.segments.map((s) => s.text).join('\n'))
+                  }}
+                  disabled={speech.segments.length === 0}
+                >
+                  {t('modules.talk-together.copyTranscript')}
+                </Button>
+              </div>
+              {summaryError && (
+                <div className="mt-3">
+                  <Alert tone="error">{summaryError}</Alert>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {summary && !summary.insufficient && (
+            <Card className="bg-mint-soft/20">
+              <CardHeader title={t('modules.clear-visit.summaryTitle')} description={summary.overview ?? undefined} />
+              <CardContent>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {(
+                    [
+                      ['key_information', 'keyInformation'],
+                      ['agreed_actions', 'agreedActions'],
+                      ['documents_required', 'documentsRequired'],
+                      ['follow_up_dates', 'followUpDates'],
+                      ['unresolved_questions', 'unresolvedQuestions'],
+                    ] as const
+                  ).map(([key, labelKey]) => {
+                    const items = summary[key as keyof AppointmentSummary] as string[] | undefined
+                    if (!items || items.length === 0) return null
+                    return (
+                      <div key={key}>
+                        <p className="font-bold text-ink mb-1.5">{t(`modules.clear-visit.summary.${labelKey}`)}</p>
+                        <ul className="space-y-1">
+                          {items.map((item, i) => (
+                            <li key={i} className="text-ink-soft flex gap-2">
+                              <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 rounded-full bg-purple-deep shrink-0" />
+                              {item}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )
+                  })}
+                </div>
+                {appointmentType === 'clinic' && (
+                  <div className="mt-4">
+                    <Alert tone="info">{t('modules.clear-visit.confirmWithProfessional')}</Alert>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader title={t('modules.clear-visit.transcriptReview')} />
+            <CardContent>
+              <div className="max-h-96 overflow-y-auto flex flex-col gap-2">
+                {speech.segments.length === 0 ? (
+                  <EmptyState title={t('modules.clear-visit.captionsEmpty')}>{t('modules.clear-visit.duringFirst')}</EmptyState>
+                ) : (
+                  speech.segments.map((segment) => (
+                    <div key={segment.id} className="rounded-2xl bg-surface border border-ink/10 px-4 py-2.5">
+                      <p className="text-lg text-ink leading-relaxed">{segment.text}</p>
+                      <p className="mt-1 text-xs text-ink-soft">
+                        {segment.source === 'typed' ? t('modules.talk-together.you') : formatTimestamp(segment.timestamp, language)}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Session data stays in memory only (medical privacy).
+              The export button above provides the manual save path. */}
+          <p className="text-sm text-ink-soft">{t('modules.clear-visit.sessionPrivacy')}</p>
+        </>
       )}
     </div>
   )
