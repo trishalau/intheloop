@@ -24,12 +24,18 @@ def create_app(app_env: str | None = None) -> Flask:
     from app.routes.sound import sound_bp
     from app.routes.conversations import conversations_bp
     from app.routes.signs import signs_bp
+    from app.routes.voice import voice_bp
+    from app.routes.appointments import appointments_bp
+    from app.routes.assistant import assistant_bp
 
     app.register_blueprint(health_bp)
     app.register_blueprint(future_bp)
     app.register_blueprint(sound_bp)
     app.register_blueprint(conversations_bp)
     app.register_blueprint(signs_bp)
+    app.register_blueprint(voice_bp)
+    app.register_blueprint(appointments_bp)
+    app.register_blueprint(assistant_bp)
 
     register_error_handlers(app)
 

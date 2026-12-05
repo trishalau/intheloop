@@ -11,7 +11,8 @@
     "settings": "Tetapan",
     "flagship": "Alat utama",
     "everyday": "Bantuan harian",
-    "guest": "Tetamu"
+    "guest": "Tetamu",
+    "assistant": "Pembantu"
   },
   "common": {
     "start": "Mula",
@@ -375,7 +376,28 @@
       "repliesEmpty": "Balasan cadangan akan muncul di sini.",
       "copy": "Salin",
       "export": "Eksport",
-      "phase5Notice": "Transkripsi, terjemahan dan ringkasan tiba semasa Fasa 5. Pemilihan fail dan semakan berfungsi hari ini."
+      "phase5Notice": "Transkripsi, terjemahan dan ringkasan tiba semasa Fasa 5. Pemilihan fail dan semakan berfungsi hari ini.",
+      "process": "Proses Mesej Suara",
+      "processingHint": "Mentranskrip dan menganalisis mesej suara anda…",
+      "noSpeech": "Tiada pertuturan yang boleh difahami dijumpai dalam audio ini.",
+      "quickSummary": "Ringkasan pantas",
+      "actionItems": "Maklumat penting",
+      "datesAndTimes": "Tarikh & masa",
+      "locations": "Lokasi",
+      "requests": "Permintaan",
+      "actionItemsLabel": "Tugas",
+      "questions": "Soalan",
+      "repliesHint": "Draf untuk disemak — sunting sebelum menghantar. Tiada apa-apa dihantar secara automatik.",
+      "replyKinds": {
+        "short": "Pendek",
+        "friendly": "Mesra",
+        "formal": "Formal"
+      },
+      "useReply": "Guna",
+      "replyPlaceholder": "Tulis atau pilih balasan…",
+      "translatedLabel": "Diterjemah",
+      "analysisFailed": "Transkrip sedia, tetapi ringkasan AI tidak dapat dijana.",
+      "processFailed": "Pemprosesan gagal. Sila cuba semula."
     },
     "clear-visit": {
       "name": "ClearVisit",
@@ -402,7 +424,13 @@
       "captionsEmpty": "Sarikata perbualan akan muncul di sini semasa Fasa 5.",
       "typedResponse": "Balasan anda",
       "typedResponsePlaceholder": "Taip apa yang anda mahu katakan…",
-      "summary": "Ringkasan perbualan",
+      "summary": {
+        "keyInformation": "Maklumat utama",
+        "agreedActions": "Tindakan dipersetujui",
+        "documentsRequired": "Dokumen diperlukan",
+        "followUpDates": "Tarikh susulan",
+        "unresolvedQuestions": "Soalan belum selesai"
+      },
       "summaryEmpty": "Ringkasan akan dijana selepas temujanji anda.",
       "followUp": "Tarikh susulan",
       "followUpEmpty": "Tarikh lawatan seterusnya akan muncul di sini.",
@@ -410,7 +438,33 @@
       "actionsEmpty": "Langkah seterusnya akan muncul di sini.",
       "savedNotes": "Nota disimpan",
       "savedNotesEmpty": "Nota anda akan muncul di sini.",
-      "disclaimer": "ClearVisit menyokong komunikasi dan pengekalan. Ia tidak memberikan nasihat perubatan."
+      "disclaimer": "ClearVisit menyokong komunikasi dan pengekalan. Ia tidak memberikan nasihat perubatan.",
+      "appointmentDetails": "Butiran temu janji",
+      "title": "Tajuk",
+      "titlePlaceholder": "cth. Susulan klinik",
+      "location": "Lokasi",
+      "locationPlaceholder": "cth. Pejabat Putrajaya",
+      "presetQuestions": "Soalan dicadangkan",
+      "markAsked": "Tanda sebagai ditanya",
+      "checklist": "Senarai semak dokumen",
+      "checklistItems": {
+        "ic": "Kad pengenalan / pasport",
+        "appointment-letter": "Surat temu janji",
+        "insurance-card": "Kad insurans / pembayaran",
+        "pen-and-paper": "Pen dan kertas",
+        "other-docs": "Dokumen lain"
+      },
+      "prefCard": "Pilihan komunikasi",
+      "prefCardText": "Saya pekak dan berkomunikasi lebih baik melalui teks bertulis atau bahasa isyarat. Sila benarkan saya membaca balasan anda.",
+      "medicalDisclaimer": "ClearVisit menyokong komunikasi dan pengekalan. Ia tidak memberikan nasihat perubatan.",
+      "duringMedical": "Transkrip automatik mungkin mengandungi kesilapan dan tidak menggantikan pentafsiran berkelayakan untuk perbualan perubatan.",
+      "unaskedQuestions": "Soalan untuk ditanya",
+      "afterTitle": "Ringkasan temu janji",
+      "generateSummary": "Jana ringkasan",
+      "summaryTitle": "Ringkasan",
+      "confirmWithProfessional": "Sila sahkan butiran penting dengan profesional penjagaan kesihatan anda.",
+      "duringFirst": "Jalankan perbualan temu janji pada peringkat Semasa dahulu.",
+      "sessionPrivacy": "Data temu janji kekal dalam sesi ini sahaja — gunakan Eksport untuk menyimpan salinan. Tiada apa-apa disimpan secara automatik."
     },
     "queue-sense": {
       "name": "QueueSense",
@@ -438,7 +492,29 @@
       "history": "Sejarah pengumuman",
       "historyEmpty": "Pengumuman akan muncul di sini semasa Fasa 5.",
       "phase5Notice": "Transkripsi pengumuman langsung tiba semasa Fasa 5.",
-      "consent": "QueueSense merupakan pembantu, bukan sistem pengecaman terjamin — sila perhatikan paparan juga."
+      "consent": "QueueSense merupakan pembantu, bukan sistem pengecaman terjamin — sila perhatikan paparan juga.",
+      "queue": "giliran"
+    },
+    "assistant": {
+      "name": "Loop Assistant",
+      "description": "Bertanya, memahami maklumat dan mendapat bantuan komunikasi.",
+      "welcome": "Bagaimana saya boleh bantu?",
+      "welcomeHint": "Tanya saya tentang aktiviti terkini anda, atau minta bantuan menulis mesej.",
+      "thinking": "Memikirkan…",
+      "send": "Hantar",
+      "clear": "Kosongkan perbualan",
+      "inputPlaceholder": "Tanya apa-apa…",
+      "unavailable": "Loop Assistant memerlukan kunci Gemini API dikonfigurasikan pada pelayan.",
+      "failed": "Pembantu tidak dapat dihubungi. Sila cuba semula.",
+      "suggestions": {
+        "soundsToday": "Bunyi apa yang dikesan hari ini?",
+        "missed": "Apa yang saya tertinggal dalam perbualan terakhir?",
+        "appointment": "Bantu saya bersedia untuk temu janji.",
+        "writeMessage": "Bantu saya menulis mesej.",
+        "translate": "Terjemahkan mesej ini ke Bahasa Inggeris.",
+        "signbridge": "Bagaimana menggunakan SignBridge?"
+      },
+      "privacy": "Pembantu hanya melihat tajuk aktiviti terkini yang anda benarkan, dan soalan semasa anda. Ia tidak boleh mengawal mikrofon atau kamera."
     }
   },
   "tools": {

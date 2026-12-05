@@ -4,9 +4,10 @@ import re
 from flask import request
 
 MAX_JSON_BYTES = 1 * 1024 * 1024  # 1 MB of JSON is plenty for text payloads
-ALLOWED_AUDIO_EXTENSIONS = {".mp3", ".wav", ".m4a", ".ogg", ".webm", ".aac"}
+ALLOWED_AUDIO_EXTENSIONS = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".webm", ".aac"}
 ALLOWED_AUDIO_MIMES = {
     "audio/mpeg",
+    "audio/opus",
     "audio/mp3",
     "audio/wav",
     "audio/x-wav",

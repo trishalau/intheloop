@@ -11,7 +11,8 @@
     "settings": "设置",
     "flagship": "核心工具",
     "everyday": "日常协助",
-    "guest": "访客"
+    "guest": "访客",
+    "assistant": "助手"
   },
   "common": {
     "start": "开始",
@@ -375,7 +376,28 @@
       "repliesEmpty": "建议回复将显示在这里。",
       "copy": "复制",
       "export": "导出",
-      "phase5Notice": "转录、翻译和摘要将在第五阶段推出。文件选择与检查今天即可使用。"
+      "phase5Notice": "转录、翻译和摘要将在第五阶段推出。文件选择与检查今天即可使用。",
+      "process": "处理语音消息",
+      "processingHint": "正在转录和分析您的语音消息…",
+      "noSpeech": "此音频中未找到可理解的语音。",
+      "quickSummary": "快速摘要",
+      "actionItems": "重要信息",
+      "datesAndTimes": "日期与时间",
+      "locations": "地点",
+      "requests": "请求",
+      "actionItemsLabel": "任务",
+      "questions": "问题",
+      "repliesHint": "供审阅的草稿——发送前请编辑。不会自动发送任何内容。",
+      "replyKinds": {
+        "short": "简短",
+        "friendly": "友好",
+        "formal": "正式"
+      },
+      "useReply": "使用",
+      "replyPlaceholder": "输入或选择回复…",
+      "translatedLabel": "翻译结果",
+      "analysisFailed": "转录已就绪，但无法生成 AI 摘要。",
+      "processFailed": "处理失败，请重试。"
     },
     "clear-visit": {
       "name": "ClearVisit",
@@ -402,7 +424,13 @@
       "captionsEmpty": "预约对话的字幕将在第五阶段显示。",
       "typedResponse": "您的回复",
       "typedResponsePlaceholder": "输入您想说的话…",
-      "summary": "对话摘要",
+      "summary": {
+        "keyInformation": "关键信息",
+        "agreedActions": "已商定的行动",
+        "documentsRequired": "所需文件",
+        "followUpDates": "复诊日期",
+        "unresolvedQuestions": "未解决的问题"
+      },
       "summaryEmpty": "预约结束后将生成摘要。",
       "followUp": "复诊日期",
       "followUpEmpty": "下次就诊日期将显示在这里。",
@@ -410,7 +438,33 @@
       "actionsEmpty": "后续步骤将显示在这里。",
       "savedNotes": "已保存笔记",
       "savedNotesEmpty": "您的笔记将显示在这里。",
-      "disclaimer": "ClearVisit 支持无障碍沟通与整理，不提供医疗建议。"
+      "disclaimer": "ClearVisit 支持无障碍沟通与整理，不提供医疗建议。",
+      "appointmentDetails": "预约详情",
+      "title": "标题",
+      "titlePlaceholder": "例如：诊所复诊",
+      "location": "地点",
+      "locationPlaceholder": "例如：布城办事处",
+      "presetQuestions": "建议问题",
+      "markAsked": "标记为已问",
+      "checklist": "文件清单",
+      "checklistItems": {
+        "ic": "身份证 / 护照",
+        "appointment-letter": "预约信",
+        "insurance-card": "保险 / 支付卡",
+        "pen-and-paper": "纸笔",
+        "other-docs": "其他文件"
+      },
+      "prefCard": "沟通偏好",
+      "prefCardText": "我是聋人，更习惯通过文字或手语沟通。请让我阅读您的回复。",
+      "medicalDisclaimer": "ClearVisit 仅支持沟通与整理，不提供医疗建议。",
+      "duringMedical": "自动转录可能存在错误，不能替代医疗对话中的专业手语翻译。",
+      "unaskedQuestions": "要问的问题",
+      "afterTitle": "预约摘要",
+      "generateSummary": "生成摘要",
+      "summaryTitle": "摘要",
+      "confirmWithProfessional": "请与您的医疗专业人员确认重要细节。",
+      "duringFirst": "请先在“期间”阶段进行预约对话。",
+      "sessionPrivacy": "预约数据仅保留在本会话中——请使用导出保存副本。不会自动存储任何内容。"
     },
     "queue-sense": {
       "name": "QueueSense",
@@ -438,7 +492,29 @@
       "history": "广播历史",
       "historyEmpty": "广播将在第五阶段显示。",
       "phase5Notice": "实时广播转录将在第五阶段推出。",
-      "consent": "QueueSense 是辅助工具，并非保证检测的系统——也请留意显示屏。"
+      "consent": "QueueSense 是辅助工具，并非保证检测的系统——也请留意显示屏。",
+      "queue": "排队号"
+    },
+    "assistant": {
+      "name": "Loop Assistant",
+      "description": "提问、理解信息并获得沟通帮助。",
+      "welcome": "我能帮您什么？",
+      "welcomeHint": "问我您最近的活动，或让我帮您写消息。",
+      "thinking": "思考中…",
+      "send": "发送",
+      "clear": "清空对话",
+      "inputPlaceholder": "随便问…",
+      "unavailable": "Loop Assistant 需要在服务器上配置 Gemini API 密钥。",
+      "failed": "无法联系助手，请重试。",
+      "suggestions": {
+        "soundsToday": "今天检测到什么声音？",
+        "missed": "上一次对话我错过了什么？",
+        "appointment": "帮我准备预约问题。",
+        "writeMessage": "帮我写一条消息。",
+        "translate": "把这条消息翻译成英文。",
+        "signbridge": "SignBridge 怎么用？"
+      },
+      "privacy": "助手只能看到您允许的近期活动标题和当前问题。它无法控制麦克风或摄像头。"
     }
   },
   "tools": {

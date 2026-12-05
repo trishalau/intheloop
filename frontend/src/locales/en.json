@@ -11,7 +11,8 @@
     "settings": "Settings",
     "flagship": "Flagship tools",
     "everyday": "Everyday assistance",
-    "guest": "Guest"
+    "guest": "Guest",
+    "assistant": "Assistant"
   },
   "common": {
     "start": "Start",
@@ -375,7 +376,28 @@
       "repliesEmpty": "Suggested replies will appear here.",
       "copy": "Copy",
       "export": "Export",
-      "phase5Notice": "Transcription, translation and summaries arrive during Phase 5. File selection and checks work today."
+      "phase5Notice": "Transcription, translation and summaries arrive during Phase 5. File selection and checks work today.",
+      "process": "Process Voice Message",
+      "processingHint": "Transcribing and analysing your voice message…",
+      "noSpeech": "No understandable speech was found in this audio.",
+      "quickSummary": "Quick summary",
+      "actionItems": "Important information",
+      "datesAndTimes": "Dates & times",
+      "locations": "Locations",
+      "requests": "Requests",
+      "actionItemsLabel": "Tasks",
+      "questions": "Questions",
+      "repliesHint": "Drafts to review — edit before sending. Nothing is sent automatically.",
+      "replyKinds": {
+        "short": "Short",
+        "friendly": "Friendly",
+        "formal": "Formal"
+      },
+      "useReply": "Use",
+      "replyPlaceholder": "Write or pick a reply…",
+      "translatedLabel": "Translated",
+      "analysisFailed": "The transcript is ready, but the AI summary could not be generated.",
+      "processFailed": "Processing failed. Please try again."
     },
     "clear-visit": {
       "name": "ClearVisit",
@@ -402,7 +424,13 @@
       "captionsEmpty": "Captions of the conversation will appear here during Phase 5.",
       "typedResponse": "Your response",
       "typedResponsePlaceholder": "Type what you want to say…",
-      "summary": "Conversation summary",
+      "summary": {
+        "keyInformation": "Key information",
+        "agreedActions": "Agreed actions",
+        "documentsRequired": "Documents required",
+        "followUpDates": "Follow-up dates",
+        "unresolvedQuestions": "Unresolved questions"
+      },
       "summaryEmpty": "A summary will be generated after your appointment.",
       "followUp": "Follow-up dates",
       "followUpEmpty": "Dates for your next visit will appear here.",
@@ -410,7 +438,33 @@
       "actionsEmpty": "Next steps will appear here.",
       "savedNotes": "Saved notes",
       "savedNotesEmpty": "Your notes will appear here.",
-      "disclaimer": "ClearVisit supports accessible communication and organisation. It does not provide medical advice."
+      "disclaimer": "ClearVisit supports accessible communication and organisation. It does not provide medical advice.",
+      "appointmentDetails": "Appointment details",
+      "title": "Title",
+      "titlePlaceholder": "e.g. Clinic follow-up",
+      "location": "Location",
+      "locationPlaceholder": "e.g. Putrajaya office",
+      "presetQuestions": "Suggested questions",
+      "markAsked": "Mark as asked",
+      "checklist": "Document checklist",
+      "checklistItems": {
+        "ic": "Identity card / passport",
+        "appointment-letter": "Appointment letter",
+        "insurance-card": "Insurance / payment card",
+        "pen-and-paper": "Pen and paper",
+        "other-docs": "Other documents"
+      },
+      "prefCard": "Communication preference",
+      "prefCardText": "I am deaf and communicate better through written text or sign language. Please allow me to read your responses.",
+      "medicalDisclaimer": "ClearVisit supports communication and organisation. It does not provide medical advice.",
+      "duringMedical": "Automated transcription may contain errors and does not replace qualified interpretation for medical conversations.",
+      "unaskedQuestions": "Questions to ask",
+      "afterTitle": "Appointment summary",
+      "generateSummary": "Generate summary",
+      "summaryTitle": "Summary",
+      "confirmWithProfessional": "Please confirm important details with your healthcare professional.",
+      "duringFirst": "Run the appointment conversation in the During stage first.",
+      "sessionPrivacy": "Appointment data stays in this session only — use Export to save a copy. Nothing is stored automatically."
     },
     "queue-sense": {
       "name": "QueueSense",
@@ -438,7 +492,29 @@
       "history": "Announcement history",
       "historyEmpty": "Announcements will appear here during Phase 5.",
       "phase5Notice": "Live announcement transcription arrives during Phase 5.",
-      "consent": "QueueSense is a helpful assistant, not a guaranteed detection system — please keep an eye on the display too."
+      "consent": "QueueSense is a helpful assistant, not a guaranteed detection system — please keep an eye on the display too.",
+      "queue": "queue"
+    },
+    "assistant": {
+      "name": "Loop Assistant",
+      "description": "Ask questions, understand information and get help communicating.",
+      "welcome": "How can I help?",
+      "welcomeHint": "Ask me about your recent activity, or for help writing a message.",
+      "thinking": "Thinking…",
+      "send": "Send",
+      "clear": "Clear conversation",
+      "inputPlaceholder": "Ask anything…",
+      "unavailable": "The Loop Assistant needs a Gemini API key configured on the server.",
+      "failed": "The assistant could not be reached. Please try again.",
+      "suggestions": {
+        "soundsToday": "What sounds have been detected today?",
+        "missed": "What did I miss in my last conversation?",
+        "appointment": "Help me prepare for an appointment.",
+        "writeMessage": "Help me write a message.",
+        "translate": "Translate this message into English.",
+        "signbridge": "How do I use SignBridge?"
+      },
+      "privacy": "The assistant sees only the recent activity titles you allow, and your current question. It cannot control the microphone or camera."
     }
   },
   "tools": {

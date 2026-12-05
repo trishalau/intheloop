@@ -62,9 +62,6 @@ class TestFutureRoutes:
     """Every future endpoint must return an honest 501 — never fake data."""
 
     POST_ROUTES = [
-        "/api/speech/transcribe",
-        "/api/voice-messages/process",
-        "/api/appointments/summarise",
         "/api/queue/match",
     ]
 

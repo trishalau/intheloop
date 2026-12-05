@@ -21,9 +21,6 @@ def _stub(feature: str, phase: str):
 
 
 ROUTE_PLAN = {
-    "/speech/transcribe": ("speech transcription", "Phase 3"),
-    "/voice-messages/process": ("voice message processing", "Phase 5"),
-    "/appointments/summarise": ("appointment summarisation", "Phase 5"),
     "/queue/match": ("queue number matching", "Phase 5"),
 }
 
