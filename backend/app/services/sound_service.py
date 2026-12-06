@@ -214,11 +214,11 @@ class SoundClassificationService:
         return self._loading
 
     def start_background_load(self) -> None:
-        """Kick off model loading in a daemon thread at app startup.
+        """Kick off model loading in a daemon thread when sound is requested.
 
-        Loading YAMNet takes several seconds (TF import + weights + warm-up);
-        doing it eagerly in a background thread means the first user request
-        finds the model ready instead of reporting it unavailable.
+        Loading YAMNet can take a while (TensorFlow import + weights + warm-up).
+        Deferring this work keeps the web app responsive for health checks and
+        features that do not need sound classification.
         """
         if self._model is not None or self._loading or self._load_error is not None:
             return

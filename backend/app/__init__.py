@@ -39,14 +39,6 @@ def create_app(app_env: str | None = None) -> Flask:
 
     register_error_handlers(app)
 
-    # Load the YAMNet sound model in the background so the first
-    # classification request finds it ready (skipped in tests, which
-    # trigger loading explicitly).
-    if not app.config["TESTING"]:
-        from app.services.sound_service import get_sound_service
-
-        get_sound_service().start_background_load()
-
     return app
 
 

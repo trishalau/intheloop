@@ -52,7 +52,19 @@ def capabilities():
     gemini = get_gemini_service()
     from app.services.sound_service import get_sound_service
 
-    sound_status = get_sound_service().status()
+    sound_service = get_sound_service()
+    sound_status = sound_service.status()
+    # Defer TensorFlow/YAMNet startup until HearHome is requested. Loading
+    # it during app creation can prevent Render's 5-second health check from
+    # reaching an otherwise healthy API process.
+    if (
+        not current_app.config["TESTING"]
+        and not sound_status["available"]
+        and not sound_status["loading"]
+        and not sound_status["error"]
+    ):
+        sound_service.start_background_load()
+        sound_status = sound_service.status()
     features = {
         # Phase 2: HearHome sound classification. True only once the model
         # has actually finished loading (a lazy-load 'false' would wrongly

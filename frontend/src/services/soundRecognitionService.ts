@@ -299,12 +299,11 @@ const soundRecognitionService = {
   },
 
   /**
-   * Probe with patience: the backend loads YAMNet in a background thread
-   * at startup, so an immediate 'not available' may just mean 'still
-   * loading' (sound_model.loading = true). Retry for up to ~15 s before
-   * declaring the model unavailable.
+   * Probe with patience: the backend starts loading YAMNet in a background
+   * thread on first use. Initial TensorFlow import and model download can
+   * take longer on a free CPU-only host, so wait before declaring failure.
    */
-  async probeModelWithRetry(totalMs = 15_000): Promise<'ready' | 'model-unavailable' | 'network-error'> {
+  async probeModelWithRetry(totalMs = 120_000): Promise<'ready' | 'model-unavailable' | 'network-error'> {
     const started = Date.now()
     let sawLoading = false
     while (Date.now() - started < totalMs) {

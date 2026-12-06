@@ -99,7 +99,8 @@ export const api = {
   },
 
   async capabilities(signal?: AbortSignal): Promise<CapabilitiesResponse> {
-    const body = await request<Envelope<CapabilitiesResponse>>('/api/capabilities', { signal, timeoutMs: 5000 })
+    // A sleeping Render instance may need close to a minute to wake.
+    const body = await request<Envelope<CapabilitiesResponse>>('/api/capabilities', { signal, timeoutMs: 65000 })
     return body.data ?? { gemini: false, database: false, features: {} }
   },
 
