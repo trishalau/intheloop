@@ -20,10 +20,8 @@ _TIMEOUT_BUFFER_SECONDS = 5
 # varies by account tier and deprecation over time — the configured model is
 # always tried first, then multimodal-capable fallback models.
 MODEL_FALLBACK_CHAIN = [
-    "gemini-4-hydrogen",
-    "gemini-4-neon",
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
 ]
 ASL_LIVE_MODEL = "gemini-3.5-flash-lite"
 ASL_LIVE_FALLBACK_MODELS = ["gemini-3.8-flash"]

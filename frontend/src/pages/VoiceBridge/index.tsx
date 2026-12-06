@@ -106,7 +106,7 @@ export default function VoiceBridge() {
     setError(null)
     setResult(null)
     try {
-      const processed = await api.uploadFile<ProcessResult>('/api/voice-messages/process', file, undefined, file.name)
+      const processed = await api.uploadFile<ProcessResult>('/api/voice-messages/process', file, undefined, file.name, 180_000)
       setResult(processed)
       if (processed.transcript) {
         record({

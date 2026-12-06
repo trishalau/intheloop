@@ -70,10 +70,13 @@ Include each matching question in the answer, preserving its original wording. D
 count questions the user asked, rhetorical questions, or questions clearly directed
 to someone else. If speaker or addressee is unclear, include a question only when the
 surrounding transcript clearly shows it was for the user. For every match, include a
-supporting excerpt and its segment id. If there are no matches, say clearly that no
+supporting excerpt in the structured supporting_excerpts field. Keep the answer
+itself concise and readable: list the original question wording, but never put
+segment ids, UUIDs, timestamps, or citation labels in the answer text. The app
+shows supporting excerpts separately. If there are no matches, say clearly that no
 questions directed to the user were found. Never reduce the result to a bare "No".
-Respond in the requested output language, while keeping quoted excerpts in their
-original language. Return only JSON matching the schema.
+Respond in the requested output language, while keeping quoted questions and
+supporting excerpts in their original language. Return only JSON matching the schema.
 """
 
 TRANSLATE_SYSTEM = """

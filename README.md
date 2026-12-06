@@ -108,7 +108,7 @@ python run.py               # backend  → http://localhost:8000
 | `PORT` | backend | Listen port (default 8000) |
 | `SECRET_KEY` | backend | Set a random value in production |
 | `GEMINI_API_KEY` | backend | Enables Gemini features, including SignBridge Record & Translate |
-| `GEMINI_MODEL` | backend | Defaults to `gemini-4-hydrogen (with automatic fallback to 4-neon / 2.5-flash)` |
+| `GEMINI_MODEL` | backend | Defaults to `gemini-3.8-flash` with `gemini-3.5-flash-lite` fallback |
 | `FRONTEND_URL` | backend | Allowed CORS origin |
 | `SUPABASE_*` | backend | Unused so far; backend starts without them |
 

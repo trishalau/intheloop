@@ -193,7 +193,7 @@ class TestGeminiModelFallback:
     def _service(self):
         from app.services.gemini_service import GeminiService
 
-        return GeminiService(api_key="test-key", model="gemini-4-hydrogen")
+        return GeminiService(api_key="test-key", model="gemini-3.8-flash")
 
     def test_falls_through_on_404(self, monkeypatch):
         import app.services.gemini_service as gs
@@ -243,6 +243,5 @@ class TestGeminiModelFallback:
 
     def test_chain_includes_configured_model_first(self):
         chain = self._service()._model_chain()
-        assert chain[0] == "gemini-4-hydrogen"
-        assert "gemini-4-neon" in chain
-        assert "gemini-2.5-flash" in chain
+        assert chain[0] == "gemini-3.8-flash"
+        assert "gemini-3.5-flash-lite" in chain

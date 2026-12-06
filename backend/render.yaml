@@ -16,7 +16,7 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        value: gemini-4-hydrogen
+        value: gemini-3.8-flash
       - key: SIGN_SPEAK_API_KEY
         sync: false
       - key: ASL_PROVIDER

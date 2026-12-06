@@ -2,13 +2,19 @@
 
 SignBridge includes **My signs**, a browser based feature for teaching the app
 signs that matter to you. Add a label such as “Thank you” or “I love you”, then
-record five examples of the complete movement at different speeds. The camera stays on the device;
-the app compares live hand movement against your saved examples locally.
+record examples of the complete movement at different speeds. For a one-handed
+sign, record three samples with the left hand and three with the right hand in
+separate recordings. For a two-handed sign, record three samples with both hands
+together. You can test the sign before saving; one-handed signs are tested with
+each hand. MediaPipe tracks both hands locally; it does not read facial
+expressions or body posture. The camera stays on the device; the app compares
+live hand movement against your saved examples locally.
 
 Saved examples are kept in this browser's local storage. Recognition is a
 sample-based prototype and works best when the examples and live signing use the
-same hand, camera position, and complete movement. Similar signs may still be
-confused.
+same camera position and complete movement. Similar signs may still be confused.
+Older one-handed signs need to be deleted and recreated with separate left-hand
+and right-hand examples.
 
 ## Record & Translate
 
@@ -22,5 +28,5 @@ configured Gemini API.
 
 Install frontend dependencies and run `npm run prepare:signbridge-assets` to
 download the pinned MediaPipe Hand Landmarker model and copy its local WASM
-runtime. MediaPipe tracks the hand for My signs; personal sign examples stay in
-the browser and are matched on-device.
+runtime. MediaPipe tracks both hands for My signs; personal sign examples stay
+in the browser and are matched on-device.

@@ -2,13 +2,19 @@ import { LEFT_HAND_START, RIGHT_HAND_START, type Frame } from './ml/landmarks'
 
 const STORAGE_KEY = 'intheloop.signbridge.custom-signs.v1'
 const SAMPLE_FRAMES = 18
-const FEATURE_COUNT = 66
+const LEGACY_FEATURE_COUNT = 66
+const HAND_FEATURE_COUNT = 67
+const FEATURE_COUNT = HAND_FEATURE_COUNT * 2 + 3
 
 export type GestureSequence = number[][]
+export type CustomSignHandMode = 'one' | 'both'
+export type SignHandSide = 'left' | 'right' | 'both'
 
 export interface CustomSign {
   id: string
   label: string
+  handMode?: CustomSignHandMode
+  sampleHandSides?: SignHandSide[]
   samples: GestureSequence[]
   createdAt: string
 }
@@ -25,21 +31,27 @@ export interface CustomSignSampleReview {
   maximumDistance: number
 }
 
-export function readHand(frame: Frame): number[][] | null {
-  for (const start of [RIGHT_HAND_START, LEFT_HAND_START]) {
-    const points: number[][] = []
-    for (let index = 0; index < 21; index += 1) {
-      const offset = (start + index) * 3
-      const point = [frame[offset], frame[offset + 1], frame[offset + 2]]
-      if (!point.every(Number.isFinite)) {
-        points.length = 0
-        break
-      }
-      points.push(point as number[])
-    }
-    if (points.length === 21) return points
+function readHandAt(frame: Frame, start: number): number[][] | null {
+  const points: number[][] = []
+  for (let index = 0; index < 21; index += 1) {
+    const offset = (start + index) * 3
+    const point = [frame[offset], frame[offset + 1], frame[offset + 2]]
+    if (!point.every(Number.isFinite)) return null
+    points.push(point as number[])
   }
-  return null
+  return points
+}
+
+export function readHands(frame: Frame): { left: number[][] | null; right: number[][] | null } {
+  return {
+    left: readHandAt(frame, LEFT_HAND_START),
+    right: readHandAt(frame, RIGHT_HAND_START),
+  }
+}
+
+export function readHand(frame: Frame): number[][] | null {
+  const hands = readHands(frame)
+  return hands.right ?? hands.left
 }
 
 function interpolate(a: number[], b: number[], amount: number): number[] {
@@ -57,30 +69,66 @@ function resample(sequence: number[][]): GestureSequence {
   })
 }
 
-/** Wrist-centered hand pose plus wrist travel, resampled to a fixed-length sequence. */
-export function sequenceFromFrames(frames: Frame[]): GestureSequence {
-  const hands = frames.map(readHand).filter((hand): hand is number[][] => hand !== null)
-  if (hands.length < 12) throw new Error('Keep one hand clearly in view for the whole recording.')
-  const firstWrist = hands[0]?.[0] ?? [0, 0, 0]
-  const referenceScale = Math.max(1e-4, Math.hypot(
-    (hands[0]?.[9]?.[0] ?? 0) - firstWrist[0]!,
-    (hands[0]?.[9]?.[1] ?? 0) - firstWrist[1]!,
-    (hands[0]?.[9]?.[2] ?? 0) - firstWrist[2]!,
-  ))
-  const features = hands.map((points) => {
+/** Two wrist-centered hand poses, travel, and relative spacing in a fixed sequence. */
+export function sequenceFromFrames(frames: Frame[], handSide: SignHandSide = 'both'): GestureSequence {
+  const detectedHands = frames.map(readHands)
+  const leftFrames = detectedHands.filter(({ left }) => left !== null).length
+  const rightFrames = detectedHands.filter(({ right }) => right !== null).length
+  const selectedHand: 'left' | 'right' = handSide === 'left'
+    ? leftFrames >= rightFrames ? 'left' : 'right'
+    : handSide === 'right'
+      ? rightFrames >= leftFrames ? 'right' : 'left'
+      : leftFrames >= rightFrames ? 'left' : 'right'
+  const observations = detectedHands.filter(({ left, right }) =>
+    handSide === 'both' ? left !== null && right !== null : selectedHand === 'left' ? left !== null : right !== null,
+  )
+  if (observations.length < 12) {
+    throw new Error(handSide === 'both'
+      ? 'Keep both hands clearly in view for the whole recording.'
+      : `Keep your ${handSide} hand clearly in view for the whole recording.`)
+  }
+
+  const firstWrist = {
+    left: observations.find(({ left }) => left !== null)?.left?.[0] ?? null,
+    right: observations.find(({ right }) => right !== null)?.right?.[0] ?? null,
+  }
+  const scaleFor = (points: number[][]): number => {
     const wrist = points[0] ?? [0, 0, 0]
-    const scale = Math.max(1e-4, Math.hypot(
-      (points[9]?.[0] ?? 0) - wrist[0]!,
-      (points[9]?.[1] ?? 0) - wrist[1]!,
-      (points[9]?.[2] ?? 0) - wrist[2]!,
+    const knuckle = points[9] ?? wrist
+    return Math.max(1e-4, Math.hypot(
+      (knuckle[0] ?? 0) - (wrist[0] ?? 0),
+      (knuckle[1] ?? 0) - (wrist[1] ?? 0),
+      (knuckle[2] ?? 0) - (wrist[2] ?? 0),
     ))
+  }
+  const referenceScale = {
+    left: firstWrist.left ? scaleFor(observations.find(({ left }) => left !== null)!.left!) : 1,
+    right: firstWrist.right ? scaleFor(observations.find(({ right }) => right !== null)!.right!) : 1,
+  }
+  const handFeatures = (points: number[][] | null, side: 'left' | 'right'): number[] => {
+    if (!points) return Array(HAND_FEATURE_COUNT).fill(0)
+    const wrist = points[0] ?? [0, 0, 0]
+    const scale = scaleFor(points)
     const relative = points.flatMap((point) => [
       ((point[0] ?? 0) - wrist[0]!) / scale,
       ((point[1] ?? 0) - wrist[1]!) / scale,
       ((point[2] ?? 0) - wrist[2]!) / scale,
     ])
-    const travel = [0, 1, 2].map((axis) => ((wrist[axis] ?? 0) - (firstWrist[axis] ?? 0)) / referenceScale)
-    return [...relative, ...travel]
+    const start = firstWrist[side] ?? wrist
+    const travel = [0, 1, 2].map((axis) => ((wrist[axis] ?? 0) - (start[axis] ?? 0)) / referenceScale[side])
+    return [...relative, ...travel, 1]
+  }
+  const features = observations.map(({ left, right }) => {
+    if (handSide !== 'both') {
+      const points = selectedHand === 'left' ? left : right
+      return [...handFeatures(points, selectedHand), ...Array(HAND_FEATURE_COUNT + 3).fill(0)]
+    }
+    let spacing = [0, 0, 0]
+    if (left && right) {
+      const scale = Math.max(1e-4, (scaleFor(left) + scaleFor(right)) / 2)
+      spacing = [0, 1, 2].map((axis) => ((right[0]?.[axis] ?? 0) - (left[0]?.[axis] ?? 0)) / scale)
+    }
+    return [...handFeatures(left, 'left'), ...handFeatures(right, 'right'), ...spacing]
   })
   return resample(features)
 }
@@ -92,11 +140,13 @@ export function loadCustomSigns(): CustomSign[] {
     return value.filter((item): item is CustomSign =>
       typeof item?.id === 'string' &&
       typeof item?.label === 'string' &&
+      (item?.handMode === undefined || item.handMode === 'one' || item.handMode === 'both') &&
+      (item?.sampleHandSides === undefined || Array.isArray(item.sampleHandSides) && item.sampleHandSides.every((side: unknown) => side === 'left' || side === 'right' || side === 'both')) &&
       Array.isArray(item?.samples) &&
       item.samples.length > 0 &&
       item.samples.every((sample: unknown) =>
         Array.isArray(sample) && sample.length === SAMPLE_FRAMES &&
-        sample.every((row: unknown) => Array.isArray(row) && row.length === FEATURE_COUNT && row.every(Number.isFinite)),
+        sample.every((row: unknown) => Array.isArray(row) && (row.length === FEATURE_COUNT || row.length === LEGACY_FEATURE_COUNT) && row.every(Number.isFinite)),
       ),
     )
   } catch {
@@ -113,6 +163,8 @@ export function saveCustomSigns(signs: CustomSign[]): void {
 }
 
 function dtwDistance(left: GestureSequence, right: GestureSequence): number {
+  const featureCount = left[0]?.length ?? 0
+  if (featureCount === 0 || right[0]?.length !== featureCount) return Infinity
   const rows = left.length + 1
   const columns = right.length + 1
   const costs = Array.from({ length: rows }, () => new Float64Array(columns).fill(Number.POSITIVE_INFINITY))
@@ -122,8 +174,8 @@ function dtwDistance(left: GestureSequence, right: GestureSequence): number {
       const a = left[i - 1] ?? []
       const b = right[j - 1] ?? []
       let squared = 0
-      for (let k = 0; k < FEATURE_COUNT; k += 1) squared += ((a[k] ?? 0) - (b[k] ?? 0)) ** 2
-      const cost = Math.sqrt(squared / FEATURE_COUNT)
+      for (let k = 0; k < featureCount; k += 1) squared += ((a[k] ?? 0) - (b[k] ?? 0)) ** 2
+      const cost = Math.sqrt(squared / featureCount)
       costs[i]![j] = cost + Math.min(costs[i - 1]![j]!, costs[i]![j - 1]!, costs[i - 1]![j - 1]!)
     }
   }
@@ -151,11 +203,19 @@ export function reviewCustomSignSamples(samples: GestureSequence[]): CustomSignS
   return { consistent: maximumDistance <= 0.28, mostDifferentSample, maximumDistance }
 }
 
-export function matchCustomSign(sequence: GestureSequence, signs: CustomSign[]): CustomSignMatch | null {
+export function matchCustomSign(sequence: GestureSequence, signs: CustomSign[], handSide: SignHandSide = 'both'): CustomSignMatch | null {
   if (signs.length === 0) return null
   const ranked = signs.map((sign) => ({
     sign,
-    distance: Math.min(...sign.samples.map((sample) => dtwDistance(sequence, sample))),
+    distance: Math.min(...sign.samples.map((sample) => {
+      const sampleWidth = sample[0]?.length
+      if (sampleWidth === LEGACY_FEATURE_COUNT) return Infinity
+      if (sign.handMode === 'one') {
+        if ((handSide !== 'left' && handSide !== 'right') || !sign.sampleHandSides?.includes('left') || !sign.sampleHandSides.includes('right')) return Infinity
+      } else if (sign.handMode === 'both' && handSide !== 'both') return Infinity
+      else if (sign.handMode === undefined) return Infinity
+      return dtwDistance(sequence, sample)
+    })),
   })).sort((a, b) => a.distance - b.distance)
   const best = ranked[0]
   const next = ranked[1]

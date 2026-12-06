@@ -161,7 +161,7 @@ def _generate(gemini, body: dict) -> str:
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                 params={"key": gemini.api_key},
                 json=body,
-                timeout=gemini.timeout_seconds + 60,  # audio is slower
+                timeout=gemini.timeout_seconds + 30,  # audio is slower than text prompts
             )
             if response.status_code in (404, 429, 503):
                 logger.warning("gemini model %s returned %s for audio", model, response.status_code)

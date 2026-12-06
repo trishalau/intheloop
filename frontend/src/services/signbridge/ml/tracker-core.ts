@@ -1,4 +1,4 @@
-/** Local one-hand tracking for personal sign capture and recognition. */
+/** Local one- or two-hand tracking for personal sign capture and recognition. */
 import { FilesetResolver, HandLandmarker, type NormalizedLandmark } from '@mediapipe/tasks-vision'
 import { assembleFrame, type DetectedHand } from './assemble'
 import { assetUrl } from './assets'

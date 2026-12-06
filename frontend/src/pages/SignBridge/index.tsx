@@ -26,19 +26,26 @@ import textToSpeechService from '@/services/textToSpeechService'
 import { api } from '@/services/api'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader, CardContent } from '@/components/ui/Card'
+import { Select } from '@/components/ui/Select'
 import { TextArea, TextInput } from '@/components/ui/Input'
 import { Alert, EmptyState } from '@/components/ui/Feedback'
 import { StatusPill } from '@/components/shared/StatusPill'
 import { cn, copyToClipboard } from '@/utils/helpers'
-import { loadCustomSigns, reviewCustomSignSamples, saveCustomSigns, type CustomSign, type GestureSequence } from '@/services/signbridge/customSignModel'
+import { loadCustomSigns, matchCustomSign, reviewCustomSignSamples, saveCustomSigns, type CustomSign, type CustomSignHandMode, type GestureSequence, type SignHandSide } from '@/services/signbridge/customSignModel'
 import type { LocalAslSession } from '@/services/signbridge/localAslSession'
 
 
 type LocalLiveState = 'idle' | 'loading' | 'listening'
 
-const CUSTOM_SIGN_SAMPLE_DURATIONS_MS = [2000, 2400, 1800, 2400, 1800]
-const CUSTOM_SIGN_SAMPLE_PACES = ['normal', 'slower', 'faster', 'slower', 'faster'] as const
+const CUSTOM_SIGN_SAMPLE_DURATIONS_MS = [2000, 2400, 1800]
+const CUSTOM_SIGN_SAMPLE_PACES = ['normal', 'slower', 'faster'] as const
 const MAX_CUSTOM_SIGN_SAMPLES = CUSTOM_SIGN_SAMPLE_DURATIONS_MS.length
+const CUSTOM_SIGN_HAND_MODES: SignHandSide[] = ['left', 'right']
+
+interface TrainingSample {
+  sequence: GestureSequence
+  handSide: SignHandSide
+}
 
 interface Segment {
   id: string
@@ -80,13 +87,27 @@ export default function SignBridge() {
   const [customSigns, setCustomSigns] = useState<CustomSign[]>(() => loadCustomSigns())
   const [customSignFormOpen, setCustomSignFormOpen] = useState(false)
   const [customSignLabel, setCustomSignLabel] = useState('')
-  const [trainingSamples, setTrainingSamples] = useState<GestureSequence[]>([])
+  const [trainingHandMode, setTrainingHandMode] = useState<CustomSignHandMode>('one')
+  const [trainingSamples, setTrainingSamples] = useState<TrainingSample[]>([])
   const [capturingSample, setCapturingSample] = useState(false)
+  const [testingSign, setTestingSign] = useState(false)
   const [sampleProgress, setSampleProgress] = useState<{ elapsedMs: number; detectedFrames: number; handDetected: boolean } | null>(null)
   const [customSignNotice, setCustomSignNotice] = useState<string | null>(null)
-  const sampleReview = trainingSamples.length === MAX_CUSTOM_SIGN_SAMPLES
-    ? reviewCustomSignSamples(trainingSamples)
+  const [testSignPassed, setTestSignPassed] = useState(false)
+  const [testSignNotice, setTestSignNotice] = useState<string | null>(null)
+  const expectedSampleCount = trainingHandMode === 'one' ? MAX_CUSTOM_SIGN_SAMPLES * CUSTOM_SIGN_HAND_MODES.length : MAX_CUSTOM_SIGN_SAMPLES
+  const leftSampleCount = trainingSamples.filter(({ handSide }) => handSide === 'left').length
+  const rightSampleCount = trainingSamples.filter(({ handSide }) => handSide === 'right').length
+  const currentTrainingHand: SignHandSide = trainingHandMode === 'both'
+    ? 'both'
+    : leftSampleCount < MAX_CUSTOM_SIGN_SAMPLES ? 'left' : 'right'
+  const currentPaceIndex = trainingHandMode === 'one'
+    ? currentTrainingHand === 'left' ? leftSampleCount : rightSampleCount
+    : trainingSamples.length
+  const sampleReview = trainingSamples.length === expectedSampleCount
+    ? reviewCustomSignSamples(trainingSamples.map(({ sequence }) => sequence))
     : null
+  const currentPace = CUSTOM_SIGN_SAMPLE_PACES[currentPaceIndex] ?? 'normal'
 
   useEffect(() => {
     const preview = trainingPreviewRef.current
@@ -207,12 +228,15 @@ export default function SignBridge() {
       return
     }
     setCustomSignNotice(null)
+    setTestSignPassed(false)
+    setTestSignNotice(null)
+    setTestingSign(false)
     setCapturingSample(true)
     setSampleProgress({ elapsedMs: 0, detectedFrames: 0, handDetected: false })
     try {
-      const duration = CUSTOM_SIGN_SAMPLE_DURATIONS_MS[trainingSamples.length] ?? 2800
-      const sample = await session.recordExample(duration, setSampleProgress)
-      setTrainingSamples((previous) => [...previous, sample].slice(0, MAX_CUSTOM_SIGN_SAMPLES))
+      const duration = CUSTOM_SIGN_SAMPLE_DURATIONS_MS[currentPaceIndex] ?? 2800
+      const sample = await session.recordExample(duration, setSampleProgress, currentTrainingHand)
+      setTrainingSamples((previous) => [...previous, { sequence: sample, handSide: currentTrainingHand }].slice(0, expectedSampleCount))
     } catch (error) {
       setCustomSignNotice(error instanceof Error ? error.message : t('modules.sign-bridge.recognitionFailed'))
     } finally {
@@ -221,10 +245,62 @@ export default function SignBridge() {
     }
   }
 
+  const testCustomSign = async () => {
+    if (trainingSamples.length !== expectedSampleCount || !sampleReview?.consistent) return
+    const label = customSignLabel.trim()
+    const session = localSessionRef.current
+    if (liveState !== 'listening' || !session || !label) {
+      setTestSignNotice(t('modules.sign-bridge.customSignRequiresListening'))
+      return
+    }
+    setCapturingSample(true)
+    setTestingSign(true)
+    setTestSignPassed(false)
+    setTestSignNotice(null)
+    setSampleProgress({ elapsedMs: 0, detectedFrames: 0, handDetected: false })
+    try {
+      const draft: CustomSign = {
+        id: 'signbridge-test-candidate',
+        label,
+        handMode: trainingHandMode,
+        sampleHandSides: trainingSamples.map(({ handSide }) => handSide),
+        samples: trainingSamples.map(({ sequence }) => sequence),
+        createdAt: new Date().toISOString(),
+      }
+      const handsToTest: SignHandSide[] = trainingHandMode === 'one' ? ['left', 'right'] : ['both']
+      let failedMatch: ReturnType<typeof matchCustomSign> = null
+      let didPassAllHands = true
+      for (const handSide of handsToTest) {
+        const testSequence = await session.recordExample(2000, setSampleProgress, handSide)
+        const match = matchCustomSign(testSequence, [...customSigns, draft], handSide)
+        if (match?.sign.id !== draft.id) {
+          didPassAllHands = false
+          failedMatch = match
+          break
+        }
+      }
+      if (didPassAllHands) {
+        setTestSignPassed(true)
+        setTestSignNotice(t('modules.sign-bridge.customSignTestPassed'))
+      } else if (failedMatch) {
+        setTestSignNotice(`${t('modules.sign-bridge.customSignTestMatchedOther')} ${failedMatch.sign.label}.`)
+      } else {
+        setTestSignNotice(t('modules.sign-bridge.customSignTestFailed'))
+      }
+    } catch (error) {
+      setTestSignNotice(error instanceof Error ? error.message : t('modules.sign-bridge.recognitionFailed'))
+    } finally {
+      setCapturingSample(false)
+      setTestingSign(false)
+      setSampleProgress(null)
+    }
+  }
+
   const saveCustomSign = () => {
     const label = customSignLabel.trim()
-    if (!label || trainingSamples.length !== MAX_CUSTOM_SIGN_SAMPLES) return
-    const review = reviewCustomSignSamples(trainingSamples)
+    if (!label || trainingSamples.length !== expectedSampleCount || !testSignPassed) return
+    const sequences = trainingSamples.map(({ sequence }) => sequence)
+    const review = reviewCustomSignSamples(sequences)
     if (!review.consistent) {
       setCustomSignNotice(t('modules.sign-bridge.customSignSamplesInconsistent'))
       return
@@ -232,7 +308,9 @@ export default function SignBridge() {
     const sign: CustomSign = {
       id: `custom-${Date.now()}`,
       label,
-      samples: trainingSamples,
+      handMode: trainingHandMode,
+      sampleHandSides: trainingSamples.map(({ handSide }) => handSide),
+      samples: sequences,
       createdAt: new Date().toISOString(),
     }
     const updated = [...customSigns, sign]
@@ -264,6 +342,8 @@ export default function SignBridge() {
   const removeTrainingSample = (index: number) => {
     setTrainingSamples((previous) => previous.filter((_, sampleIndex) => sampleIndex !== index))
     setCustomSignNotice(null)
+    setTestSignPassed(false)
+    setTestSignNotice(null)
   }
 
   // -- Message composer ---------------------------------------------------------
@@ -447,6 +527,12 @@ export default function SignBridge() {
                   <div>
                     <p className="font-semibold">{sign.label}</p>
                     <p className="text-xs text-ink-soft">{sign.samples.length} {t('modules.sign-bridge.sampleLabel').toLocaleLowerCase()}</p>
+                    {(sign.handMode === undefined || sign.samples[0]?.[0]?.length === 66 || sign.handMode === 'one' && (
+                      (sign.sampleHandSides?.filter((side) => side === 'left').length ?? 0) < MAX_CUSTOM_SIGN_SAMPLES ||
+                      (sign.sampleHandSides?.filter((side) => side === 'right').length ?? 0) < MAX_CUSTOM_SIGN_SAMPLES
+                    )) && (
+                      <p className="mt-1 text-xs font-medium text-amber-800">{t('modules.sign-bridge.customSignLegacyHandHint')}</p>
+                    )}
                   </div>
                   <Button size="sm" variant="secondary" onClick={() => deleteCustomSign(sign.id)} aria-label={`${t('modules.sign-bridge.deleteCustomSign')}: ${sign.label}`}>
                     <Trash2 size={16} aria-hidden="true" />
@@ -485,30 +571,47 @@ export default function SignBridge() {
                     maxLength={40}
                     disabled={capturingSample || trainingSamples.length > 0}
                   />
+                  <Select
+                    label={t('modules.sign-bridge.customSignModeLabel')}
+                    value={trainingHandMode}
+                    onChange={(event) => {
+                      setTrainingHandMode(event.target.value as CustomSignHandMode)
+                      setTestSignPassed(false)
+                      setTestSignNotice(null)
+                    }}
+                    disabled={capturingSample || trainingSamples.length > 0}
+                  >
+                    <option value="one">{t('modules.sign-bridge.customSignOneHand')}</option>
+                    <option value="both">{t('modules.sign-bridge.customSignBothHands')}</option>
+                  </Select>
+                  <p className="text-sm text-ink-soft">
+                    {t(trainingHandMode === 'one' ? 'modules.sign-bridge.customSignOneHandHint' : 'modules.sign-bridge.customSignBothHandsHint')}
+                  </p>
                   <p className="text-sm text-ink-soft">{t('modules.sign-bridge.customSignTrainingHint')}</p>
-                  {trainingSamples.length < MAX_CUSTOM_SIGN_SAMPLES && (
+                  {trainingSamples.length < expectedSampleCount && (
                     <div className={cn(
                       'rounded-xl border-2 p-4',
-                      CUSTOM_SIGN_SAMPLE_PACES[trainingSamples.length] === 'slower' && 'border-amber-500 bg-amber-50 text-amber-950',
-                      CUSTOM_SIGN_SAMPLE_PACES[trainingSamples.length] === 'faster' && 'border-sky-600 bg-sky-50 text-sky-950',
-                      CUSTOM_SIGN_SAMPLE_PACES[trainingSamples.length] === 'normal' && 'border-purple-deep bg-lavender-soft/40 text-ink',
+                      currentPace === 'slower' && 'border-amber-500 bg-amber-50 text-amber-950',
+                      currentPace === 'faster' && 'border-sky-600 bg-sky-50 text-sky-950',
+                      currentPace === 'normal' && 'border-purple-deep bg-lavender-soft/40 text-ink',
                     )} role="status" aria-live="polite">
                       <p className="text-sm font-bold uppercase tracking-wide">
-                        {t('modules.sign-bridge.customSignSamplePaceHint')}
+                        {t('modules.sign-bridge.customSignSamplePaceHint')} · {t(`modules.sign-bridge.customSignSide${currentTrainingHand.charAt(0).toUpperCase()}${currentTrainingHand.slice(1)}`)}
                       </p>
                       <p className="mt-1 text-2xl font-extrabold leading-tight sm:text-3xl">
-                        {t(`modules.sign-bridge.customSignPace${CUSTOM_SIGN_SAMPLE_PACES[trainingSamples.length]!.charAt(0).toUpperCase()}${CUSTOM_SIGN_SAMPLE_PACES[trainingSamples.length]!.slice(1)}`)}
+                        {t(`modules.sign-bridge.customSignPace${currentPace.charAt(0).toUpperCase()}${currentPace.slice(1)}`)}
                       </p>
                     </div>
                   )}
                   <p className="text-sm font-semibold" aria-live="polite">
-                    {t('modules.sign-bridge.sampleLabel')}: {trainingSamples.length}/{MAX_CUSTOM_SIGN_SAMPLES}
+                    {t('modules.sign-bridge.sampleLabel')}: {trainingSamples.length}/{expectedSampleCount}
+                    {trainingHandMode === 'one' && ` · ${t('modules.sign-bridge.customSignSideLeft')} ${leftSampleCount}/${MAX_CUSTOM_SIGN_SAMPLES} · ${t('modules.sign-bridge.customSignSideRight')} ${rightSampleCount}/${MAX_CUSTOM_SIGN_SAMPLES}`}
                   </p>
                   {trainingSamples.length > 0 && (
                     <div className="flex flex-wrap gap-2" aria-label={t('modules.sign-bridge.sampleLabel')}>
-                      {trainingSamples.map((_, index) => (
+                      {trainingSamples.map(({ handSide }, index) => (
                         <div key={`sample-${index}`} className={cn('flex items-center gap-1 rounded-lg px-2 py-1 text-sm', sampleReview?.mostDifferentSample === index && !sampleReview.consistent ? 'bg-amber-100 text-amber-900' : 'bg-surface text-ink')}>
-                          <span>{t('modules.sign-bridge.sampleLabel')} {index + 1}</span>
+                          <span>{t('modules.sign-bridge.sampleLabel')} {index + 1} · {t(`modules.sign-bridge.customSignSide${handSide.charAt(0).toUpperCase()}${handSide.slice(1)}`)}</span>
                           <button
                             type="button"
                             onClick={() => removeTrainingSample(index)}
@@ -526,9 +629,27 @@ export default function SignBridge() {
                       {!sampleReview.consistent && ` ${t('modules.sign-bridge.sampleLabel')} ${sampleReview.mostDifferentSample + 1} ${t('modules.sign-bridge.customSignSampleOutlierHint')}`}
                     </p>
                   )}
+                  {trainingSamples.length === expectedSampleCount && sampleReview?.consistent && (
+                    <div className="space-y-2 rounded-xl border border-purple-deep/20 bg-lavender-soft/25 p-3">
+                      <p className="font-bold text-ink">{t('modules.sign-bridge.customSignTestTitle')}</p>
+                      <p className="text-sm text-ink-soft">{t('modules.sign-bridge.customSignTestHint')}</p>
+                      {liveState === 'listening' ? (
+                        <Button size="sm" variant="secondary" onClick={() => void testCustomSign()} disabled={capturingSample}>
+                          <Hand size={16} aria-hidden="true" />
+                          {t(testSignPassed ? 'modules.sign-bridge.customSignTestAgain' : 'modules.sign-bridge.customSignTestButton')}
+                        </Button>
+                      ) : (
+                        <Button size="sm" onClick={() => void startLocalLive()} disabled={liveState === 'loading'}>
+                          <Hand size={16} aria-hidden="true" />
+                          {t('modules.sign-bridge.startLiveForTraining')}
+                        </Button>
+                      )}
+                      {testSignNotice && <p className={cn('text-sm', testSignPassed ? 'text-green-700' : 'text-amber-800')} role="status" aria-live="polite">{testSignNotice}</p>}
+                    </div>
+                  )}
                   {capturingSample && sampleProgress && (
                     <p className="text-sm text-ink-soft" role="status" aria-live="polite">
-                      {t('modules.sign-bridge.recordingSignSample')} {((sampleProgress.elapsedMs / 1000)).toFixed(1)}s · {sampleProgress.detectedFrames} {t('modules.sign-bridge.customSignHandFrames')} · {t(sampleProgress.handDetected ? 'modules.sign-bridge.customSignHandDetected' : 'modules.sign-bridge.customSignHandMissing')}
+                      {t(testingSign ? 'modules.sign-bridge.customSignRecordingTest' : 'modules.sign-bridge.recordingSignSample')} {((sampleProgress.elapsedMs / 1000)).toFixed(1)}s · {sampleProgress.detectedFrames} {t('modules.sign-bridge.customSignHandFrames')} · {t(sampleProgress.handDetected ? 'modules.sign-bridge.customSignRequiredHandDetected' : 'modules.sign-bridge.customSignRequiredHandMissing')}
                     </p>
                   )}
                   {liveState === 'idle' ? (
@@ -537,18 +658,22 @@ export default function SignBridge() {
                       {t('modules.sign-bridge.startLiveForTraining')}
                     </Button>
                   ) : (
-                    <Button size="sm" onClick={() => void recordCustomSignSample()} disabled={liveState !== 'listening' || capturingSample || trainingSamples.length >= MAX_CUSTOM_SIGN_SAMPLES}>
+                    <Button size="sm" onClick={() => void recordCustomSignSample()} disabled={liveState !== 'listening' || capturingSample || trainingSamples.length >= expectedSampleCount}>
                       <Circle size={14} className={capturingSample ? 'fill-red-500 text-red-500' : undefined} aria-hidden="true" />
                       {capturingSample ? t('modules.sign-bridge.recordingSignSample') : t('modules.sign-bridge.recordSignSample')}
                     </Button>
                   )}
-                  {trainingSamples.length === MAX_CUSTOM_SIGN_SAMPLES && (
-                    <Button size="sm" variant="secondary" onClick={saveCustomSign} disabled={!sampleReview?.consistent}>
+                  {trainingSamples.length === expectedSampleCount && (
+                    <Button size="sm" variant="secondary" onClick={saveCustomSign} disabled={!sampleReview?.consistent || !testSignPassed}>
                       {t('modules.sign-bridge.saveCustomSign')}
                     </Button>
                   )}
                   {trainingSamples.length > 0 && (
-                    <Button size="sm" variant="secondary" onClick={() => setTrainingSamples([])} disabled={capturingSample}>
+                    <Button size="sm" variant="secondary" onClick={() => {
+                      setTrainingSamples([])
+                      setTestSignPassed(false)
+                      setTestSignNotice(null)
+                    }} disabled={capturingSample}>
                       {t('modules.sign-bridge.clearSamples')}
                     </Button>
                   )}

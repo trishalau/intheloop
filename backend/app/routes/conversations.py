@@ -288,7 +288,10 @@ def ask():
     if intent == "questions_for_user":
         prompt = (
             "Find questions in the transcript that were directed to the user or clearly invite their response. "
-            "List each actual question and briefly identify who asked it when the transcript makes that clear. "
+            "List each actual question in its original wording. Keep the answer concise and readable; "
+            "do not include segment IDs, UUIDs, timestamps, or citation labels in the answer text. Put "
+            "source references only in supporting_excerpts. Identify who asked a question only when "
+            "the transcript clearly names or labels that speaker. "
             f"The button label was: {question}\nRespond in language '{lang}'. Preserve each question's original language in excerpts.\n\n"
             f"TRANSCRIPT:\n{build_transcript_block(segments)}"
         )

@@ -11,7 +11,7 @@ import { api } from '@/services/api'
 import { Card, CardHeader, CardContent } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Select } from '@/components/ui/Select'
-import { TextArea, TextInput } from '@/components/ui/Input'
+import { Field, TextArea, TextInput } from '@/components/ui/Input'
 import { EmptyState, Alert } from '@/components/ui/Feedback'
 import { StatusPill } from '@/components/shared/StatusPill'
 import { cn, copyToClipboard, formatDuration, formatTimestamp } from '@/utils/helpers'
@@ -22,6 +22,31 @@ const STAGE_KEYS = ['before', 'during', 'after'] as const
 const NOTES_KEY = 'clear-visit:notes'
 const QUESTIONS_KEY = 'clear-visit:questions'
 const CHECKLIST_KEY = 'clear-visit:checklist'
+const APPOINTMENT_KEY = 'clear-visit:appointment'
+
+interface SavedAppointmentDetails {
+  appointmentType: (typeof TYPE_KEYS)[number]
+  title: string
+  location: string
+  date: string
+  time: string
+}
+
+function escapeCalendarText(value: string): string {
+  return value.replaceAll('\\', '\\\\').replace(/\r?\n/g, '\\n').replaceAll(',', '\\,').replaceAll(';', '\\;')
+}
+
+function formatCalendarDate(date: Date): string {
+  return [
+    date.getFullYear().toString().padStart(4, '0'),
+    (date.getMonth() + 1).toString().padStart(2, '0'),
+    date.getDate().toString().padStart(2, '0'),
+  ].join('') + `T${date.getHours().toString().padStart(2, '0')}${date.getMinutes().toString().padStart(2, '0')}00`
+}
+
+function formatUtcCalendarDate(date: Date): string {
+  return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
+}
 
 /** Preset questions by appointment type (from the spec). */
 const PRESET_QUESTIONS: Record<string, string[]> = {
@@ -57,9 +82,15 @@ export default function ClearVisit() {
   const mod = getModule('clear-visit')
   const speech = useSpeechRecognition()
   const [stage, setStage] = useState<(typeof STAGE_KEYS)[number]>('before')
-  const [appointmentType, setAppointmentType] = useState<(typeof TYPE_KEYS)[number]>('clinic')
-  const [title, setTitle] = useState('')
-  const [location, setLocation] = useState('')
+  const [savedAppointment, setSavedAppointment] = useState<SavedAppointmentDetails | null>(() =>
+    storageService.get<SavedAppointmentDetails | null>(APPOINTMENT_KEY, null),
+  )
+  const [appointmentType, setAppointmentType] = useState<(typeof TYPE_KEYS)[number]>(() => savedAppointment?.appointmentType ?? 'clinic')
+  const [title, setTitle] = useState(() => savedAppointment?.title ?? '')
+  const [location, setLocation] = useState(() => savedAppointment?.location ?? '')
+  const [appointmentDate, setAppointmentDate] = useState(() => savedAppointment?.date ?? '')
+  const [appointmentTime, setAppointmentTime] = useState(() => savedAppointment?.time ?? '')
+  const [appointmentSaveState, setAppointmentSaveState] = useState<'saved' | 'error' | null>(() => savedAppointment ? 'saved' : null)
   const [notes, setNotes] = useState(() => storageService.get<string>(NOTES_KEY, ''))
   const [questions, setQuestions] = useState<{ text: string; asked: boolean }[]>(() =>
     storageService.get<{ text: string; asked: boolean }[]>(QUESTIONS_KEY, []),
@@ -134,6 +165,48 @@ export default function ClearVisit() {
     setTypedResponse('')
   }
 
+  const saveAppointmentDetails = (): boolean => {
+    const details: SavedAppointmentDetails = { appointmentType, title, location, date: appointmentDate, time: appointmentTime }
+    if (!storageService.set(APPOINTMENT_KEY, details)) {
+      setAppointmentSaveState('error')
+      return false
+    }
+    setSavedAppointment(details)
+    setAppointmentSaveState('saved')
+    return true
+  }
+
+  const addAppointmentToCalendar = () => {
+    if (!appointmentDate || !appointmentTime || !saveAppointmentDetails()) return
+    const start = new Date(`${appointmentDate}T${appointmentTime}:00`)
+    if (Number.isNaN(start.getTime())) return
+    const end = new Date(start.getTime() + 60 * 60 * 1000)
+    const eventTitle = title.trim() || t(`modules.clear-visit.types.${appointmentType}`)
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//InTheLoop//ClearVisit//EN',
+      'CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      `UID:clearvisit-${Date.now()}@intheloop`,
+      `DTSTAMP:${formatUtcCalendarDate(new Date())}`,
+      `DTSTART:${formatCalendarDate(start)}`,
+      `DTEND:${formatCalendarDate(end)}`,
+      `SUMMARY:${escapeCalendarText(eventTitle)}`,
+      ...(location.trim() ? [`LOCATION:${escapeCalendarText(location.trim())}`] : []),
+      `DESCRIPTION:${escapeCalendarText(t('modules.clear-visit.calendarEventDescription'))}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ]
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `clearvisit-${appointmentDate}.ics`
+    anchor.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
   const generateSummary = async () => {
     setSummaryLoading(true)
     setSummaryError(null)
@@ -144,7 +217,7 @@ export default function ClearVisit() {
         important_notes: importantNotes.trim() || undefined,
         questions: questions.map((q) => q.text),
         outputLanguage: settings.language,
-      })
+      }, undefined, 60_000)
       setSummary(result.summary)
       record({
         moduleId: 'clear-visit',
@@ -247,7 +320,10 @@ export default function ClearVisit() {
                   id="cv-type"
                   label={t('modules.clear-visit.appointmentType')}
                   value={appointmentType}
-                  onChange={(e) => setAppointmentType(e.target.value as (typeof TYPE_KEYS)[number])}
+                  onChange={(e) => {
+                    setAppointmentType(e.target.value as (typeof TYPE_KEYS)[number])
+                    setAppointmentSaveState(null)
+                  }}
                 >
                   {TYPE_KEYS.map((key) => (
                     <option key={key} value={key}>
@@ -258,17 +334,45 @@ export default function ClearVisit() {
                 <TextInput
                   placeholder={t('modules.clear-visit.titlePlaceholder')}
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => {
+                    setTitle(e.target.value)
+                    setAppointmentSaveState(null)
+                  }}
                   aria-label={t('modules.clear-visit.title')}
                   id="cv-title"
                 />
                 <TextInput
                   placeholder={t('modules.clear-visit.locationPlaceholder')}
                   value={location}
-                  onChange={(e) => setLocation(e.target.value)}
+                  onChange={(e) => {
+                    setLocation(e.target.value)
+                    setAppointmentSaveState(null)
+                  }}
                   aria-label={t('modules.clear-visit.location')}
                   id="cv-location"
                 />
+                <Field label={t('modules.clear-visit.appointmentDate')} htmlFor="cv-date">
+                  <TextInput
+                    id="cv-date"
+                    type="date"
+                    value={appointmentDate}
+                    onChange={(e) => {
+                      setAppointmentDate(e.target.value)
+                      setAppointmentSaveState(null)
+                    }}
+                  />
+                </Field>
+                <Field label={t('modules.clear-visit.appointmentTime')} htmlFor="cv-time">
+                  <TextInput
+                    id="cv-time"
+                    type="time"
+                    value={appointmentTime}
+                    onChange={(e) => {
+                      setAppointmentTime(e.target.value)
+                      setAppointmentSaveState(null)
+                    }}
+                  />
+                </Field>
               </div>
               <div className="mt-4">
                 <TextArea
@@ -279,6 +383,22 @@ export default function ClearVisit() {
                   aria-label={t('modules.clear-visit.notes')}
                 />
               </div>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <Button onClick={saveAppointmentDetails}>
+                  <Check size={18} aria-hidden="true" />
+                  {t(appointmentSaveState === 'saved' ? 'modules.clear-visit.saveAppointmentChanges' : 'modules.clear-visit.saveAppointment')}
+                </Button>
+                <Button variant="secondary" onClick={addAppointmentToCalendar} disabled={!appointmentDate || !appointmentTime}>
+                  <CalendarCheck size={18} aria-hidden="true" />
+                  {t('modules.clear-visit.addToCalendar')}
+                </Button>
+              </div>
+              <p className="mt-2 text-sm text-ink-soft">{t('modules.clear-visit.calendarHelp')}</p>
+              {appointmentSaveState && (
+                <p className={cn('mt-2 text-sm', appointmentSaveState === 'saved' ? 'text-green-700' : 'text-red-700')} role="status" aria-live="polite">
+                  {t(appointmentSaveState === 'saved' ? 'modules.clear-visit.appointmentSaved' : 'modules.clear-visit.appointmentSaveFailed')}
+                </p>
+              )}
             </CardContent>
           </Card>
 

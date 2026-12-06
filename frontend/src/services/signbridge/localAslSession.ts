@@ -3,9 +3,11 @@ import { type Frame } from './ml/landmarks'
 import {
   matchCustomSign,
   readHand,
+  readHands,
   sequenceFromFrames,
   type CustomSign,
   type GestureSequence,
+  type SignHandSide,
 } from './customSignModel'
 
 export type LocalTokenKind = 'word'
@@ -26,6 +28,7 @@ interface Capture {
   resolve: (sequence: GestureSequence) => void
   reject: (error: Error) => void
   timeout: number
+  handSide: SignHandSide
 }
 
 const CUSTOM_SAMPLE_MS = 100
@@ -99,6 +102,7 @@ export class LocalAslSession {
   recordExample(
     durationMs = 2800,
     onProgress?: Capture['onProgress'],
+    handSide: SignHandSide = 'both',
   ): Promise<GestureSequence> {
     if (this.stopped) return Promise.reject(new Error('Start local recognition before recording examples.'))
     if (this.capture) return Promise.reject(new Error('A sample is already being recorded.'))
@@ -113,19 +117,22 @@ export class LocalAslSession {
           return
         }
         try {
-          resolve(sequenceFromFrames(capture.frames))
+          resolve(sequenceFromFrames(capture.frames, capture.handSide))
         } catch (error) {
           reject(error instanceof Error ? error : new Error('Could not make a sign sample.'))
         }
       }, durationMs + 5000)
-      this.capture = { started, duration: durationMs, lastSample: 0, frames: [], onProgress, resolve, reject, timeout }
+      this.capture = { started, duration: durationMs, lastSample: 0, frames: [], onProgress, resolve, reject, timeout, handSide }
     })
   }
 
   private collectTrainingFrame(frame: Frame, time: number): void {
     const capture = this.capture
     if (!capture) return
-    const handDetected = readHand(frame) !== null
+    const hands = readHands(frame)
+    const handDetected = capture.handSide === 'both'
+      ? hands.left !== null && hands.right !== null
+      : hands.left !== null || hands.right !== null
     if (handDetected && time - capture.lastSample >= CUSTOM_SAMPLE_MS) {
       capture.frames.push(frame.slice())
       capture.lastSample = time
@@ -139,7 +146,7 @@ export class LocalAslSession {
     this.capture = null
     clearTimeout(capture.timeout)
     try {
-      capture.resolve(sequenceFromFrames(capture.frames))
+      capture.resolve(sequenceFromFrames(capture.frames, capture.handSide))
     } catch (error) {
       capture.reject(error instanceof Error ? error : new Error('Could not make a sign sample.'))
     }
@@ -166,7 +173,21 @@ export class LocalAslSession {
     ) return
     this.lastCustomMatch = time
     try {
-      const match = matchCustomSign(sequenceFromFrames(this.customFrames.map(({ frame: sampledFrame }) => sampledFrame)), this.signs)
+      const sampledFrames = this.customFrames.map(({ frame: sampledFrame }) => sampledFrame)
+      const hands = readHands(frame)
+      const matches: NonNullable<ReturnType<typeof matchCustomSign>>[] = []
+      for (const handSide of (['left', 'right', 'both'] as const)) {
+        const isVisible = handSide === 'left' ? hands.left !== null : handSide === 'right' ? hands.right !== null : hands.left !== null && hands.right !== null
+        if (!isVisible) continue
+        try {
+          const sequence = sequenceFromFrames(sampledFrames, handSide)
+          const match = matchCustomSign(sequence, this.signs, handSide)
+          if (match) matches.push(match)
+        } catch {
+          // Wait until the selected hand has enough clear frames in this window.
+        }
+      }
+      const match = matches.sort((a, b) => a.distance - b.distance)[0] ?? null
       if (!match) {
         this.customCandidate = ''
         this.customCandidateCount = 0
