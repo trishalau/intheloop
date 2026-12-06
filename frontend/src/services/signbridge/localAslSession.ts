@@ -31,11 +31,10 @@ interface Capture {
   handSide: SignHandSide
 }
 
-const CUSTOM_SAMPLE_MS = 100
-const CUSTOM_WINDOW_MS = 2600
-const CUSTOM_MIN_WINDOW_MS = 1800
-const CUSTOM_MIN_WINDOW_FRAMES = 8
-const MIN_CUSTOM_SAMPLE_FRAMES = 8
+const CUSTOM_SAMPLE_MS = 50
+const CUSTOM_MIN_WINDOW_FRAMES = 6
+const CUSTOM_MATCH_INTERVAL_MS = 150
+const MIN_CUSTOM_SAMPLE_FRAMES = 6
 
 /** Recognize only user-trained sign templates. Camera frames stay in this tab. */
 export class LocalAslSession {
@@ -49,17 +48,20 @@ export class LocalAslSession {
   private capture: Capture | null = null
   private signs: CustomSign[]
   private readonly tracker: TrackerClient
+  private readonly recognitionWindowMs: number
   private readonly onToken: (token: LocalToken) => void
   private readonly onStatus: (status: LocalStatus, message?: string) => void
 
   private constructor(
     tracker: TrackerClient,
     signs: CustomSign[],
+    recognitionWindowMs: number,
     onToken: (token: LocalToken) => void,
     onStatus: (status: LocalStatus, message?: string) => void,
   ) {
     this.tracker = tracker
     this.signs = signs
+    this.recognitionWindowMs = recognitionWindowMs
     this.onToken = onToken
     this.onStatus = onStatus
   }
@@ -68,11 +70,12 @@ export class LocalAslSession {
     signs: CustomSign[],
     onToken: (token: LocalToken) => void,
     onStatus: (status: LocalStatus, message?: string) => void,
+    recognitionWindowMs = 1000,
   ): Promise<LocalAslSession> {
     onStatus('loading')
     try {
       const tracker = await TrackerClient.create()
-      return new LocalAslSession(tracker, signs, onToken, onStatus)
+      return new LocalAslSession(tracker, signs, recognitionWindowMs, onToken, onStatus)
     } catch (error) {
       onStatus('error', error instanceof Error ? error.message : 'The local hand tracker could not start.')
       throw error
@@ -164,12 +167,12 @@ export class LocalAslSession {
       return
     }
     this.customFrames.push({ frame: frame.slice(), t: time })
-    while (this.customFrames[0] && time - this.customFrames[0].t > CUSTOM_WINDOW_MS) this.customFrames.shift()
+    while (this.customFrames[0] && time - this.customFrames[0].t > this.recognitionWindowMs) this.customFrames.shift()
     const windowDuration = time - (this.customFrames[0]?.t ?? time)
     if (
       this.customFrames.length < CUSTOM_MIN_WINDOW_FRAMES ||
-      windowDuration < CUSTOM_MIN_WINDOW_MS ||
-      time - this.lastCustomMatch < 350
+      windowDuration < this.recognitionWindowMs ||
+      time - this.lastCustomMatch < CUSTOM_MATCH_INTERVAL_MS
     ) return
     this.lastCustomMatch = time
     try {

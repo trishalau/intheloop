@@ -6,7 +6,8 @@ flask-cors==6.0.1
 python-dotenv==1.1.1
 requests==2.32.5
 # Sound classification (HearHome, Phase 2)
-tensorflow==2.22.0          # Python 3.13 support; CPU-only inference
+tensorflow-cpu==2.22.0; platform_system == "Linux"  # Smaller CPU-only build for Render
+tensorflow==2.22.0; platform_system != "Linux"     # CPU inference on local dev platforms
 tensorflow-hub==0.16.1      # YAMNet model loader
 setuptools<81               # tensorflow-hub needs pkg_resources
 numpy<2.2
@@ -20,7 +21,6 @@ pytest==8.4.2
 # --- Later phases (do NOT install yet) ---
 # openai-whisper or faster-whisper   (Phase 3: transcription)
 # google-generativeai                (Phase 3+: optional Gemini SDK)
-# supabase                           (when accounts/DB land)
 
 # Production WSGI server
 gunicorn==23.0.0

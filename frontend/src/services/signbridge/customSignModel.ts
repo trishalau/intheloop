@@ -82,7 +82,7 @@ export function sequenceFromFrames(frames: Frame[], handSide: SignHandSide = 'bo
   const observations = detectedHands.filter(({ left, right }) =>
     handSide === 'both' ? left !== null && right !== null : selectedHand === 'left' ? left !== null : right !== null,
   )
-  if (observations.length < 12) {
+  if (observations.length < 6) {
     throw new Error(handSide === 'both'
       ? 'Keep both hands clearly in view for the whole recording.'
       : `Keep your ${handSide} hand clearly in view for the whole recording.`)

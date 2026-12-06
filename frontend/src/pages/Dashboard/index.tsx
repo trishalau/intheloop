@@ -82,6 +82,9 @@ function DeviceReadiness() {
       .health(controller.signal)
       .then((h) => setBackendOk(h.status === 'ok' ? 'ok' : 'down'))
       .catch(() => setBackendOk('down'))
+    // Start YAMNet's background load while the dashboard is visible, so
+    // HearHome is more likely to be ready when the user opens it.
+    void api.capabilities(controller.signal).catch(() => undefined)
     return () => controller.abort()
   }, [])
 

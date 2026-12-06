@@ -36,8 +36,14 @@ import type { LocalAslSession } from '@/services/signbridge/localAslSession'
 
 
 type LocalLiveState = 'idle' | 'loading' | 'listening'
+type RecognitionPace = 'faster' | 'normal' | 'slower'
 
-const CUSTOM_SIGN_SAMPLE_DURATIONS_MS = [2000, 2400, 1800]
+const LIVE_RECOGNITION_WINDOW_MS: Record<RecognitionPace, number> = {
+  faster: 700,
+  normal: 1000,
+  slower: 1300,
+}
+const CUSTOM_SIGN_SAMPLE_DURATIONS_MS = [1000, 1300, 700]
 const CUSTOM_SIGN_SAMPLE_PACES = ['normal', 'slower', 'faster'] as const
 const MAX_CUSTOM_SIGN_SAMPLES = CUSTOM_SIGN_SAMPLE_DURATIONS_MS.length
 const CUSTOM_SIGN_HAND_MODES: SignHandSide[] = ['left', 'right']
@@ -83,6 +89,7 @@ export default function SignBridge() {
   const [translating, setTranslating] = useState(false)
   const [aiAvailable, setAiAvailable] = useState(false)
   const [liveState, setLiveState] = useState<LocalLiveState>('idle')
+  const [recognitionPace, setRecognitionPace] = useState<RecognitionPace>('normal')
   const [latestLocalLabel, setLatestLocalLabel] = useState('')
   const [customSigns, setCustomSigns] = useState<CustomSign[]>(() => loadCustomSigns())
   const [customSignFormOpen, setCustomSignFormOpen] = useState(false)
@@ -197,6 +204,7 @@ export default function SignBridge() {
           if (status === 'error' && detail) setRecogniseError(detail)
           if (status === 'listening') setLiveState('listening')
         },
+        LIVE_RECOGNITION_WINDOW_MS[recognitionPace],
       )
       if (generation !== liveGenerationRef.current) {
         session.stop()
@@ -271,7 +279,7 @@ export default function SignBridge() {
       let failedMatch: ReturnType<typeof matchCustomSign> = null
       let didPassAllHands = true
       for (const handSide of handsToTest) {
-        const testSequence = await session.recordExample(2000, setSampleProgress, handSide)
+        const testSequence = await session.recordExample(LIVE_RECOGNITION_WINDOW_MS.normal, setSampleProgress, handSide)
         const match = matchCustomSign(testSequence, [...customSigns, draft], handSide)
         if (match?.sign.id !== draft.id) {
           didPassAllHands = false
@@ -741,6 +749,20 @@ export default function SignBridge() {
                 {t('modules.sign-bridge.localListening')}
               </div>
             )}
+          </div>
+
+          <div className="mt-4 max-w-sm">
+            <Select
+              label={t('modules.sign-bridge.customSignRecognitionSpeed')}
+              value={recognitionPace}
+              onChange={(event) => setRecognitionPace(event.target.value as RecognitionPace)}
+              disabled={liveState !== 'idle'}
+            >
+              <option value="faster">{t('modules.sign-bridge.customSignSpeedFaster')}</option>
+              <option value="normal">{t('modules.sign-bridge.customSignSpeedNormal')}</option>
+              <option value="slower">{t('modules.sign-bridge.customSignSpeedSlower')}</option>
+            </Select>
+            <p className="mt-1 text-sm text-ink-soft">{t('modules.sign-bridge.customSignSpeedHint')}</p>
           </div>
 
           <div className="mt-4 flex flex-wrap gap-3">
