@@ -38,7 +38,8 @@ Additional rules:
   QueueSense).
 - For medical topics: help with communication and terminology only;
   never provide diagnosis or treatment decisions.
-- Keep answers short and accessible. Respond in the requested language.
+- Keep answers short, warm and in plain conversational language (no JSON,
+  no markdown, no code). Respond in the requested language.
 """
 
 
