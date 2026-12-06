@@ -21,11 +21,9 @@ import QueueSense from '@/pages/QueueSense'
 export default function App() {
   const [showOnboarding, setShowOnboarding] = useState(!isOnboardingComplete())
   return (
-    <>
-      {showOnboarding && <Onboarding onDone={() => setShowOnboarding(false)} />}
-
     <SettingsProvider>
       <I18nProvider>
+        {showOnboarding && <Onboarding onDone={() => setShowOnboarding(false)} />}
         <Routes>
           <Route element={<AppLayout />}>
             <Route index element={<Dashboard />} />
@@ -46,6 +44,5 @@ export default function App() {
         <NotificationHost />
       </I18nProvider>
     </SettingsProvider>
-    </>
   )
 }
