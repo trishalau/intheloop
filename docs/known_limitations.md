@@ -1,0 +1,58 @@
+# Known Limitations
+
+Honest, verified limitations of the current release.
+
+## Recognition accuracy
+- All automated recognition (sound, speech, ASL fingerspelling, queue
+  announcements) can make mistakes. None of it replaces qualified
+  human interpretation in high-stakes situations.
+- HearHome's YAMNet thresholds were tuned on synthetic test tones;
+  real-world household sounds may need threshold adjustment, and some
+  similar sounds (knock vs. speech bursts) can be confused.
+- Gemini audio transcription may transcribe faint noise as speech;
+  the prompt is hardened but this is a provider-level limitation.
+- VoiceBridge returned an empty transcript (honestly) for a pure sine
+  tone during verification — correct behaviour, but it means very
+  quiet messages may need re-recording.
+
+## SignBridge
+- Recognises ASL **fingerspelling (A–Z)** and user-trained personal
+  signs on-device — not full conversational ASL translation.
+- J and Z require movement and may be missed.
+- Recognition quality depends on lighting and framing.
+
+## Browser support
+- Live speech recognition (Web Speech API): Chrome/Edge fully;
+  Safari partial; **Firefox none** — typed communication everywhere.
+- One language per recognition session; the Mix mode uses Gemini live
+  auto-detection (needs the API key + Chrome).
+- Text-to-speech voice availability varies by device and OS; missing
+  voices are reported honestly with full-screen text as fallback.
+
+## Background behaviour
+- Mobile browsers stop microphone delivery when the screen locks or
+  the app switches; the UI reflects the interruption honestly but
+  cannot resume automatically. HearHome is best used with the screen
+  on (Wake Lock planned).
+
+## AI features
+- Require `GEMINI_API_KEY` on the backend. Without it, Catch Me Up,
+  Ask, Loop Assistant, VoiceBridge, ClearVisit summaries and
+  translation show honest "not configured" states; everything else
+  works.
+- Gemini models can be slow (10–60 s on hydrogen) or quota-limited;
+  a model fallback chain mitigates but does not eliminate this.
+
+## Deployment
+- Not yet publicly deployed: all configs are ready (see
+  docs/deployment.md); hosting signup and secret entry are manual.
+- Render free tier sleeps after inactivity (~60 s cold start
+  including YAMNet load).
+
+## Privacy
+- Speech recognition in Chrome/Edge processes audio via Google's
+  speech service (browser-level behaviour). Sound classification and
+  AI features send audio/text to Google Gemini via our backend.
+  SignBridge recognition is fully on-device. Nothing is stored
+  server-side; local storage holds only preferences, phrases and
+  activity titles.

@@ -51,6 +51,29 @@ Existing tools are fragmented, technical and rarely multilingual. InTheLoop brin
 
 ## Architecture overview
 
+```mermaid
+flowchart LR
+    subgraph Browser
+        UI[React + Vite SPA]
+        WS[Web Speech API\nlive captions]
+        MP[MediaPipe hands\nASL fingerspelling - on device]
+        TTS[Speech Synthesis\ntext to speech]
+    end
+    subgraph Render[Flask backend]
+        API[REST API]
+        YAM[YAMNet\nsound classification]
+        GEM[Gemini service\nsummaries - Q&A -\ntranscription - assistant]
+    end
+    UI --> WS
+    UI --> MP
+    UI --> TTS
+    UI -->|fetch + uploads| API
+    API --> YAM
+    API --> GEM
+    GEM -->|audio/text| Google[Gemini API]
+    WS -->|speech audio| Google
+```
+
 See [`docs/architecture.md`](docs/architecture.md) for the full picture. In short:
 
 - A clean monorepo: `frontend/` (React SPA) and `backend/` (Flask API) plus `database/` (SQL migrations) and `docs/`.
@@ -126,6 +149,7 @@ Phases 1–2 run fully without a remote database (guest mode, local storage only
 
 **Working today:**
 
+- First-run onboarding (skippable, five steps, never requests mic/camera) and a plain-language privacy section in Settings.
 - Responsive dashboard, desktop sidebar + mobile bottom nav, all seven module pages.
 - Functional accessibility settings (text size, high contrast, reduced motion) applied app-wide and persisted.
 - Full internationalisation: English, Bahasa Melayu, Mandarin.
@@ -163,7 +187,8 @@ Phases 1–2 run fully without a remote database (guest mode, local storage only
 2. **Phase 2 — HearHome environmental sound recognition + SignBridge ASL revision** ✅
 3. **Phase 3 — TalkTogether and SpeakForMe** ✅
 4. **Phase 4 — SignBridge ASL recognition** ✅
-5. **Phase 5–6 — VoiceBridge, ClearVisit, QueueSense, Loop Assistant, deployment prep** ✅ (current)
+5. **Phase 5–6 — VoiceBridge, ClearVisit, QueueSense, Loop Assistant, deployment prep** ✅
+6. **Phase 7 — final validation, onboarding, privacy, submission prep** ✅ (current)
 3. **Phase 3 — TalkTogether and SpeakForMe** (live captions, AI summaries, TTS polish)
 4. **Phase 4 — SignBridge** (conversational ASL recognition via an external provider — see docs/asl_provider_research.md)
 5. **Phase 5 — VoiceBridge, ClearVisit and QueueSense**
