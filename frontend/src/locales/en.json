@@ -599,5 +599,57 @@
     "cameraUnsupported": "This browser does not support camera access.",
     "backendUnavailable": "Could not reach the intheloop. service.",
     "ttsFailed": "Could not speak this text."
+  },
+  "onboarding": {
+    "title": "Welcome to intheloop.",
+    "getStarted": "Get started",
+    "next": "Next",
+    "skip": "Skip",
+    "doneHint": "You can change the language, text size and more in Settings.",
+    "steps": {
+      "hearhome": {
+        "title": "HearHome — see the sounds around you",
+        "text": "Your microphone listens for everyday sounds like doorbells, knocks and alarms, and shows them as clear visual alerts. You choose which sounds to be notified about."
+      },
+      "talktogether": {
+        "title": "TalkTogether — join the conversation",
+        "text": "Live captions in English, Bahasa Melayu, Mandarin and Cantonese, with Catch Me Up summaries of what you missed and answers grounded in what was actually said."
+      },
+      "signbridge": {
+        "title": "SignBridge — sign, don't type",
+        "text": "Spell in ASL fingerspelling (A–Z) using your camera and the recognised letters build your message. Recognition runs on your device. You can also add your own personal signs."
+      },
+      "speakforme": {
+        "title": "SpeakForMe — say it your way",
+        "text": "Type and the app speaks for you. Quick phrases, favourites and a big full-screen card for face-to-face moments."
+      },
+      "permissions": {
+        "title": "You're in control",
+        "text": "The microphone and camera are only ever turned on when you press Start, and always show a clear indicator. Nothing is recorded or stored."
+      }
+    }
+  },
+  "privacy": {
+    "title": "Privacy",
+    "what": {
+      "title": "What data is processed",
+      "text": "Microphone audio (HearHome, TalkTogether, QueueSense), camera video (SignBridge), uploaded audio files (VoiceBridge), and the text you type. Conversation transcripts are processed to show captions and, when you request them, AI summaries."
+    },
+    "where": {
+      "title": "Where processing happens",
+      "text": "SignBridge recognition runs entirely on your device. Live speech recognition runs in your browser (Chrome/Edge use Google's speech service). Sound classification and all AI features (summaries, Catch Me Up, assistant replies, voice-message transcription) are processed by our backend using Google's Gemini service, which requires sending that audio or text to Google."
+    },
+    "stored": {
+      "title": "What is stored",
+      "text": "Only your preferences (language, text size, notification settings), your saved phrases, and short activity titles — all in this browser's local storage. Audio, video and conversation transcripts are never stored. Clearing your browser data removes everything."
+    },
+    "delete": {
+      "title": "How to delete your data",
+      "text": "Sound history, activity records and phrases each have delete or clear controls in their module. Clearing site data in your browser removes everything else. There is no server-side account to delete."
+    },
+    "limitations": {
+      "title": "Recognition limitations",
+      "text": "Automated recognition can make mistakes. It is not a replacement for a qualified sign language interpreter in important situations, and HearHome is not an emergency alarm system. For medical conversations, always confirm important details with your healthcare professional."
+    }
   }
 }

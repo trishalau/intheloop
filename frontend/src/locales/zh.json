@@ -599,5 +599,57 @@
     "cameraUnsupported": "此浏览器不支持摄像头访问。",
     "backendUnavailable": "无法连接 intheloop. 服务。",
     "ttsFailed": "无法朗读此文字。"
+  },
+  "onboarding": {
+    "title": "欢迎使用 intheloop。",
+    "getStarted": "开始使用",
+    "next": "下一步",
+    "skip": "跳过",
+    "doneHint": "您可以在设置中更改语言、文字大小等。",
+    "steps": {
+      "hearhome": {
+        "title": "HearHome — 看见周围的声音",
+        "text": "麦克风聆听门铃、敲门声和警报器等日常声音，并以清晰的视觉提醒显示。您可以自选需要提醒的声音。"
+      },
+      "talktogether": {
+        "title": "TalkTogether — 参与对话",
+        "text": "英语、马来语、普通话和粤语的实时字幕，还有“帮我补上”摘要和基于实际对话内容的问答。"
+      },
+      "signbridge": {
+        "title": "SignBridge — 打手语，不打字",
+        "text": "用摄像头进行 ASL 字母拼写（A–Z），识别出的字母自动组成您的消息。识别在您的设备上运行，还可以添加您的个人手语。"
+      },
+      "speakforme": {
+        "title": "SpeakForMe — 用您的方式表达",
+        "text": "打字，应用替您说出来。常用短语、收藏和大字全屏卡片，适合面对面交流。"
+      },
+      "permissions": {
+        "title": "一切由您掌控",
+        "text": "麦克风和摄像头只有在您按下开始后才会开启，并始终显示清晰的状态指示。不会录制或存储任何内容。"
+      }
+    }
+  },
+  "privacy": {
+    "title": "隐私",
+    "what": {
+      "title": "处理哪些数据",
+      "text": "麦克风音频（HearHome、TalkTogether、QueueSense）、摄像头画面（SignBridge）、上传的音频文件（VoiceBridge）以及您输入的文字。对话记录用于显示字幕，并在您请求时生成 AI 摘要。"
+    },
+    "where": {
+      "title": "处理在哪里进行",
+      "text": "SignBridge 的识别完全在您的设备上运行。实时语音识别在浏览器中进行（Chrome/Edge 使用 Google 的语音服务）。声音分类和所有 AI 功能通过我们的后端发送到 Google Gemini 处理。"
+    },
+    "stored": {
+      "title": "存储哪些内容",
+      "text": "仅存储您的偏好设置（语言、文字大小、通知设置）、保存的短语和简短的活动标题——全部在本浏览器的本地存储中。音频、视频和对话记录不会被存储。清除浏览器数据即可删除全部内容。"
+    },
+    "delete": {
+      "title": "如何删除您的数据",
+      "text": "声音历史、活动记录和短语在各模块中都有删除或清空功能。清除浏览器网站数据可删除其余内容。没有需要删除的服务器账户。"
+    },
+    "limitations": {
+      "title": "识别的局限性",
+      "text": "自动识别可能出错。在重要场合，它不能替代专业手语翻译；HearHome 也不是紧急警报系统。医疗对话请务必与您的医疗专业人员确认重要细节。"
+    }
   }
 }

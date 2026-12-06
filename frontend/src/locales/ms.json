@@ -599,5 +599,57 @@
     "cameraUnsupported": "Pelayar ini tidak menyokong akses kamera.",
     "backendUnavailable": "Tidak dapat menghubungi perkhidmatan intheloop.",
     "ttsFailed": "Teks ini tidak dapat disebut."
+  },
+  "onboarding": {
+    "title": "Selamat datang ke intheloop.",
+    "getStarted": "Mula",
+    "next": "Seterusnya",
+    "skip": "Langkau",
+    "doneHint": "Anda boleh menukar bahasa, saiz teks dan banyak lagi dalam Tetapan.",
+    "steps": {
+      "hearhome": {
+        "title": "HearHome — lihat bunyi di sekeliling",
+        "text": "Mikrofon anda mendengar bunyi harian seperti loceng pintu, ketukan dan penggera, dan memaparkannya sebagai amaran visual. Anda memilih bunyi mana untuk dimaklumkan."
+      },
+      "talktogether": {
+        "title": "TalkTogether — sertai perbualan",
+        "text": "Sarikata langsung dalam Bahasa Inggeris, Melayu, Mandarin dan Kantonis, dengan ringkasan Kemas Kini Saya dan jawapan berdasarkan apa yang benar-benar dikatakan."
+      },
+      "signbridge": {
+        "title": "SignBridge — isyarat, bukan taip",
+        "text": "Eja dalam ASL (A–Z) menggunakan kamera dan huruf yang dikenali membina mesej anda. Pengecaman berjalan pada peranti anda. Anda juga boleh menambah isyarat peribadi anda sendiri."
+      },
+      "speakforme": {
+        "title": "SpeakForMe — katakan cara anda",
+        "text": "Taip dan aplikasi menyebut untuk anda. Frasa pantas, kegemaran dan kad skrin penuh besar untuk saat bersemuka."
+      },
+      "permissions": {
+        "title": "Anda yang mengawal",
+        "text": "Mikrofon dan kamera hanya dihidupkan apabila anda menekan Mula, dan sentiasa menunjukkan penunjuk yang jelas. Tiada apa-apa dirakam atau disimpan."
+      }
+    }
+  },
+  "privacy": {
+    "title": "Privasi",
+    "what": {
+      "title": "Data apa yang diproses",
+      "text": "Audio mikrofon (HearHome, TalkTogether, QueueSense), video kamera (SignBridge), fail audio yang dimuat naik (VoiceBridge), dan teks yang anda taip. Transkrip perbualan diproses untuk sarikata dan, apabila anda memintanya, ringkasan AI."
+    },
+    "where": {
+      "title": "Di mana pemprosesan berlaku",
+      "text": "Pengecaman SignBridge berjalan sepenuhnya pada peranti anda. Pengecaman pertuturan langsung berjalan dalam pelayar anda (Chrome/Edge menggunakan perkhidmatan pertuturan Google). Pengecaman bunyi dan semua ciri AI dihantar ke Google Gemini melalui pelayan kami."
+    },
+    "stored": {
+      "title": "Apa yang disimpan",
+      "text": "Hanya pilihan anda (bahasa, saiz teks, tetapan notifikasi), frasa tersimpan dan tajuk aktiviti pendek — semuanya dalam storan tempatan pelayar ini. Audio, video dan transkrip perbualan tidak pernah disimpan. Membersihkan data pelayar membuang semuanya."
+    },
+    "delete": {
+      "title": "Cara memadamkan data anda",
+      "text": "Sejarah bunyi, rekod aktiviti dan frasa mempunyai kawalan padam dalam modul masing-masing. Membersihkan data tapak pelayar membuang yang lain. Tiada akaun pelayan untuk dipadamkan."
+    },
+    "limitations": {
+      "title": "Had pengecaman",
+      "text": "Pengecaman automatik boleh tersilap. Ia bukan pengganti juru bahasa isyarat berkelayakan dalam situasi penting, dan HearHome bukan sistem penggera kecemasan. Untuk perbualan perubatan, sentiasa sahkan butiran penting dengan profesional penjagaan kesihatan anda."
+    }
   }
 }

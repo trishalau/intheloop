@@ -28,7 +28,6 @@ import { api } from '@/services/api'
 import { SPEECH_LANGUAGES } from '@/config/app'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader, CardContent } from '@/components/ui/Card'
-import { Select } from '@/components/ui/Select'
 import { TextArea } from '@/components/ui/Input'
 import { Alert, EmptyState } from '@/components/ui/Feedback'
 import { StatusPill } from '@/components/shared/StatusPill'
@@ -267,18 +266,12 @@ function SpeakMode() {
 
         {/* Voice + speed controls */}
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          <Select
-            id="sfm-tts-lang"
-            label={t('modules.speak-for-me.language')}
-            value={settings.ttsLanguage}
-            disabled
-          >
-            {SPEECH_LANGUAGES.map((l) => (
-              <option key={l.bcp47} value={l.bcp47}>
-                {l.label}
-              </option>
-            ))}
-          </Select>
+          <div>
+            <span className="mb-1.5 block text-sm font-semibold text-ink">{t('modules.speak-for-me.language')}</span>
+            <p className="rounded-xl bg-surface px-4 py-2.5 text-ink">
+              {SPEECH_LANGUAGES.find((l) => l.bcp47 === settings.ttsLanguage)?.label ?? settings.ttsLanguage}
+            </p>
+          </div>
           <p className="text-sm text-ink-soft self-end">{t('modules.speak-for-me.voiceHint')}</p>
         </div>
 

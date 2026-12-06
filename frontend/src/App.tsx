@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { SettingsProvider } from '@/contexts/SettingsProvider'
 import { I18nProvider } from '@/contexts/I18nProvider'
 import AppLayout from '@/layouts/AppLayout'
+import { Onboarding, isOnboardingComplete } from '@/components/shared/Onboarding'
 import { NotificationHost } from '@/components/shared/NotificationHost'
 import Dashboard from '@/pages/Dashboard'
 import Tools from '@/pages/Tools'
@@ -17,7 +19,11 @@ import ClearVisit from '@/pages/ClearVisit'
 import QueueSense from '@/pages/QueueSense'
 
 export default function App() {
+  const [showOnboarding, setShowOnboarding] = useState(!isOnboardingComplete())
   return (
+    <>
+      {showOnboarding && <Onboarding onDone={() => setShowOnboarding(false)} />}
+
     <SettingsProvider>
       <I18nProvider>
         <Routes>
@@ -40,5 +46,6 @@ export default function App() {
         <NotificationHost />
       </I18nProvider>
     </SettingsProvider>
+    </>
   )
 }

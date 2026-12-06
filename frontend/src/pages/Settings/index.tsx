@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { Select } from '@/components/ui/Select'
 import { Field } from '@/components/ui/Input'
 import { Alert } from '@/components/ui/Feedback'
+import { PrivacyInfo } from '@/components/shared/PrivacyInfo'
 import { cn } from '@/utils/helpers'
 import type { TextSize } from '@/types'
 
@@ -272,6 +273,8 @@ export default function Settings() {
           </div>
         </CardContent>
       </Card>
+
+      <PrivacyInfo />
 
       {confirmReset && (
         <div role="dialog" aria-modal="true" aria-labelledby="reset-confirm-title" className="fixed inset-0 z-50 grid place-items-center p-4">
