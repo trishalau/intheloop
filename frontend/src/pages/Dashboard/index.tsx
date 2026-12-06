@@ -89,7 +89,12 @@ function DeviceReadiness() {
     { icon: Mic, available: micStatus === 'available', labelAvailable: t('dashboard.micAvailable'), labelUnavailable: t('dashboard.micUnavailable') },
     { icon: Camera, available: cameraStatus === 'available', labelAvailable: t('dashboard.cameraAvailable'), labelUnavailable: t('dashboard.cameraUnavailable') },
     { icon: Volume2, available: textToSpeechService.isSupported(), labelAvailable: t('dashboard.ttsAvailable'), labelUnavailable: t('dashboard.ttsUnavailable') },
-    { icon: Video, available: backendOk === 'ok', labelAvailable: 'intheloop. service connected', labelUnavailable: 'intheloop. service offline' },
+    {
+      icon: Video,
+      available: backendOk === 'ok',
+      labelAvailable: 'intheloop. service connected',
+      labelUnavailable: backendOk === 'checking' ? 'Connecting to intheloop. service…' : 'intheloop. service offline',
+    },
   ]
 
   return (

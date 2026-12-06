@@ -93,7 +93,8 @@ export const api = {
   baseUrl: BASE_URL,
 
   async health(signal?: AbortSignal): Promise<HealthResponse> {
-    const body = await request<Envelope<HealthResponse>>('/api/health', { signal, timeoutMs: 5000 })
+    // A free Render backend can take 50+ seconds to wake from sleep.
+    const body = await request<Envelope<HealthResponse>>('/api/health', { signal, timeoutMs: 65000 })
     return body.data ?? { status: 'unknown', environment: 'unknown', version: '', time: '' }
   },
 
