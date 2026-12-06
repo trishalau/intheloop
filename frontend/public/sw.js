@@ -1,6 +1,6 @@
 /* intheloop. service worker — caches static assets only.
    Never caches API responses, transcripts, or user data. */
-const CACHE = 'intheloop-static-v1'
+const CACHE = 'intheloop-static-v2'
 const PRECACHE = ['/', '/index.html', '/logo.svg', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest']
 
 self.addEventListener('install', (event) => {
@@ -21,6 +21,23 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || url.pathname.startsWith('/api/')) return
   // Same-origin static assets: cache-first with network refresh.
   if (url.origin === self.location.origin) {
+    const isPageShell = event.request.mode === 'navigate' || url.pathname === '/index.html'
+    if (isPageShell) {
+      // Always prefer the current deployment's HTML. Falling back to an old
+      // cached index can keep pointing at a bundle from a previous release.
+      event.respondWith(
+        fetch(event.request)
+          .then((response) => {
+            if (response.ok) {
+              const copy = response.clone()
+              caches.open(CACHE).then((cache) => cache.put(event.request, copy))
+            }
+            return response
+          })
+          .catch(async () => (await caches.match(event.request)) ?? Response.error()),
+      )
+      return
+    }
     event.respondWith(
       caches.match(event.request).then((cached) => {
         const fetched = fetch(event.request)
