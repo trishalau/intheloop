@@ -34,8 +34,12 @@ MAX_SEGMENTS = 500
 MAX_SEGMENT_TEXT = 2_000
 MAX_QUESTION_CHARS = 500
 MAX_TRANSLATE_SEGMENTS = 50
-FAST_TEXT_MODEL_CHAIN = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
-FAST_TEXT_REQUEST_TIMEOUT_SECONDS = 6
+FAST_TEXT_MODEL_CHAIN = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
+]
+FAST_TEXT_REQUEST_TIMEOUT_SECONDS = 10
 MAX_REWRITE_CHARS = 1_000
 OUTPUT_LANGUAGES = {"en", "ms", "zh"}
 LIVE_TRANSCRIPTION_MODEL = "models/gemini-3.5-transcribe-live"

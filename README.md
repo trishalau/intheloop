@@ -8,7 +8,7 @@ InTheLoop is an accessibility companion for Deaf and hard-of-hearing people. It 
 
 ## Development process and credits
 
-I used **ILMUcode** to build the project's foundation and the majority of its initial implementation. I also used [OpenAI Codex](https://openai.com/codex/) to debug issues and refine parts of the app when ILMUcode's generated results did not match the behavior I wanted. The third-party libraries, models and services used by InTheLoop are credited in the technology list below; the full package lists are in [`frontend/package.json`](frontend/package.json) and [`backend/requirements.txt`](backend/requirements.txt).
+I used **ILMUcode** to build the project's foundation and the majority of its initial implementation. I also used [OpenAI Codex](https://openai.com/codex/) to debug issues and refine parts of the app. The third-party libraries, models and services used by InTheLoop are credited in the technology list below; the full package lists are in [`frontend/package.json`](frontend/package.json) and [`backend/requirements.txt`](backend/requirements.txt).
 
 ## Try InTheLoop
 
@@ -105,7 +105,7 @@ HearHome does not depend on the backend diagnostic sound-classification route. I
 
 ## Tech stack
 
-- **Frontend:** [React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vite.dev/), [Tailwind CSS](https://tailwindcss.com/), [React Router](https://reactrouter.com/) and [Lucide](https://lucide.dev/) icons.
+- **Frontend:** [React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vite.dev/), [Tailwind CSS](https://tailwindcss.com/), [React Router](https://reactrouter.com/), [Lucide](https://lucide.dev/) icons and [OpenCC-JS](https://github.com/nk2028/opencc-js) for Simplified Chinese captions.
 - **Backend and hosting:** [Python](https://www.python.org/), [Flask](https://flask.palletsprojects.com/), Flask-CORS, Requests and [Vercel](https://vercel.com/docs).
 - **On-device/browser features:** [TensorFlow.js](https://www.tensorflow.org/js), [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker), and browser APIs for speech recognition and synthesis, audio, recording and local storage.
 - **AI and sound models:** [Google Gemini API](https://ai.google.dev/gemini-api/docs) for selected language and media tasks; [YAMNet](https://tfhub.dev/google/yamnet/1) for environmental sound classification.

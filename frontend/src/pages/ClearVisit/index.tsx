@@ -603,14 +603,14 @@ export default function ClearVisit() {
 
           {/* Typed response + questions quick access */}
           <Card>
-            <CardHeader title={t('modules.clear-visit.typeResponse')} />
+            <CardHeader title={t('modules.clear-visit.typedResponse')} />
             <CardContent>
               <TextArea
                 rows={2}
                 value={typedResponse}
                 onChange={(e) => setTypedResponse(e.target.value)}
                 placeholder={t('modules.clear-visit.typedResponsePlaceholder')}
-                aria-label={t('modules.clear-visit.typeResponse')}
+                aria-label={t('modules.clear-visit.typedResponse')}
                 className="text-lg"
               />
               <div className="mt-3 flex flex-wrap gap-3">

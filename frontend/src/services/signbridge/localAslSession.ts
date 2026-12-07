@@ -11,7 +11,7 @@ import {
 } from './customSignModel'
 
 export type LocalTokenKind = 'word'
-export type LocalStatus = 'loading' | 'listening' | 'error'
+export type LocalStatus = 'loading' | 'listening' | 'waiting' | 'training' | 'error'
 
 export interface LocalToken {
   text: string
@@ -35,6 +35,40 @@ const CUSTOM_SAMPLE_MS = 50
 const CUSTOM_MIN_WINDOW_FRAMES = 6
 const CUSTOM_MATCH_INTERVAL_MS = 150
 const MIN_CUSTOM_SAMPLE_FRAMES = 6
+const MIN_LANDMARK_MOVEMENT = 0.018
+const MIN_SINGLE_POINT_MOVEMENT = 0.06
+
+function hasHandMovement(previous: Frame, current: Frame): boolean {
+  const before = readHands(previous)
+  const after = readHands(current)
+  let movement = 0
+  let points = 0
+
+  for (const side of ['left', 'right'] as const) {
+    const oldHand = before[side]
+    const newHand = after[side]
+    if (!oldHand || !newHand) {
+      if (oldHand !== newHand) return true
+      continue
+    }
+
+    for (let index = 0; index < oldHand.length; index += 1) {
+      const oldPoint = oldHand[index]
+      const newPoint = newHand[index]
+      if (!oldPoint || !newPoint) continue
+      const distance = Math.hypot(
+        (newPoint[0] ?? 0) - (oldPoint[0] ?? 0),
+        (newPoint[1] ?? 0) - (oldPoint[1] ?? 0),
+        (newPoint[2] ?? 0) - (oldPoint[2] ?? 0),
+      )
+      if (distance >= MIN_SINGLE_POINT_MOVEMENT) return true
+      movement += distance
+      points += 1
+    }
+  }
+
+  return points > 0 && movement / points >= MIN_LANDMARK_MOVEMENT
+}
 
 /** Recognize only user-trained sign templates. Camera frames stay in this tab. */
 export class LocalAslSession {
@@ -45,6 +79,9 @@ export class LocalAslSession {
   private customCandidate = ''
   private customCandidateCount = 0
   private customLocked = ''
+  private waitingForMovement = false
+  private lastMotionFrame: Frame | null = null
+  private trainingMode = false
   private capture: Capture | null = null
   private signs: CustomSign[]
   private readonly tracker: TrackerClient
@@ -88,16 +125,32 @@ export class LocalAslSession {
     this.customCandidate = ''
     this.customCandidateCount = 0
     this.customLocked = ''
+    this.waitingForMovement = false
+    this.lastMotionFrame = null
+    this.onStatus(this.trainingMode ? 'training' : 'listening')
+  }
+
+  setTrainingMode(enabled: boolean): void {
+    if (this.trainingMode === enabled) return
+    this.trainingMode = enabled
+    this.customFrames = []
+    this.customCandidate = ''
+    this.customCandidateCount = 0
+    this.customLocked = ''
+    this.waitingForMovement = false
+    this.lastMotionFrame = null
+    this.onStatus(enabled ? 'training' : 'listening')
   }
 
   start(video: HTMLVideoElement): void {
-    this.onStatus('listening')
+    this.onStatus(this.trainingMode ? 'training' : 'listening')
     this.tracker.start(video, ({ frame, t }) => {
       if (this.stopped) return
       if (this.capture) {
         this.collectTrainingFrame(frame, t)
         return
       }
+      if (this.trainingMode) return
       this.classifyCustom(frame, t)
     })
   }
@@ -159,11 +212,32 @@ export class LocalAslSession {
     if (this.signs.length === 0) return
     if (time - this.lastCustomSample < CUSTOM_SAMPLE_MS) return
     this.lastCustomSample = time
+
+    if (this.waitingForMovement) {
+      if (!readHand(frame)) {
+        this.lastMotionFrame = null
+        return
+      }
+      if (this.lastMotionFrame && !hasHandMovement(this.lastMotionFrame, frame)) {
+        return
+      }
+
+      this.waitingForMovement = false
+      this.lastMotionFrame = null
+      this.customLocked = ''
+      this.customFrames = []
+      this.customCandidate = ''
+      this.customCandidateCount = 0
+      this.lastCustomMatch = 0
+      this.onStatus('listening')
+    }
+
     if (!readHand(frame)) {
       this.customFrames = []
       this.customCandidate = ''
       this.customCandidateCount = 0
       this.customLocked = ''
+      this.lastMotionFrame = null
       return
     }
     this.customFrames.push({ frame: frame.slice(), t: time })
@@ -203,7 +277,10 @@ export class LocalAslSession {
       }
       if (this.customCandidateCount >= 2 && this.customLocked !== match.sign.id) {
         this.customLocked = match.sign.id
+        this.waitingForMovement = true
+        this.lastMotionFrame = frame.slice()
         this.onToken({ text: match.sign.label, kind: 'word', confidence: match.confidence })
+        this.onStatus('waiting')
       }
     } catch {
       this.customCandidate = ''

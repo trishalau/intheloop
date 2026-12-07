@@ -21,8 +21,11 @@ function createTranslate(language: LanguageCode): TranslateFn {
   return (key: string) => {
     const value = lookup(RESOURCES[language], key) ?? lookup(RESOURCES.en, key)
     if (value !== undefined) return value
-    // Key miss: return the last segment so UI stays readable during development.
-    return key.split('.').pop() ?? key
+    // Keep missing labels readable instead of exposing raw camelCase keys.
+    const label = key.split('.').pop() ?? key
+    return label
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/^./, (first) => first.toUpperCase())
   }
 }
 

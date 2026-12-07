@@ -6,6 +6,7 @@ import {
   Copy,
   Hand,
   Languages,
+  LoaderCircle,
   Maximize2,
   Minimize2,
   Share2,
@@ -35,14 +36,12 @@ import { loadCustomSigns, matchCustomSign, reviewCustomSignSamples, saveCustomSi
 import type { LocalAslSession } from '@/services/signbridge/localAslSession'
 
 
-type LocalLiveState = 'idle' | 'loading' | 'listening'
-type RecognitionPace = 'faster' | 'normal' | 'slower'
+type LocalLiveState = 'idle' | 'loading' | 'listening' | 'waiting' | 'training'
 
-const LIVE_RECOGNITION_WINDOW_MS: Record<RecognitionPace, number> = {
-  faster: 700,
-  normal: 1000,
-  slower: 1300,
-}
+// Use enough frames for stable template matching; matching still needs two
+// consecutive results before a sign is added.
+const LIVE_RECOGNITION_WINDOW_MS = 1000
+const CUSTOM_SIGN_TEST_WINDOW_MS = 1000
 const CUSTOM_SIGN_SAMPLE_DURATIONS_MS = [1000, 1300, 700]
 const CUSTOM_SIGN_SAMPLE_PACES = ['normal', 'slower', 'faster'] as const
 const MAX_CUSTOM_SIGN_SAMPLES = CUSTOM_SIGN_SAMPLE_DURATIONS_MS.length
@@ -89,7 +88,6 @@ export default function SignBridge() {
   const [translating, setTranslating] = useState(false)
   const [aiAvailable, setAiAvailable] = useState(false)
   const [liveState, setLiveState] = useState<LocalLiveState>('idle')
-  const [recognitionPace, setRecognitionPace] = useState<RecognitionPace>('normal')
   const [latestLocalLabel, setLatestLocalLabel] = useState('')
   const [customSigns, setCustomSigns] = useState<CustomSign[]>(() => loadCustomSigns())
   const [customSignFormOpen, setCustomSignFormOpen] = useState(false)
@@ -112,9 +110,13 @@ export default function SignBridge() {
     ? currentTrainingHand === 'left' ? leftSampleCount : rightSampleCount
     : trainingSamples.length
   const sampleReview = trainingSamples.length === expectedSampleCount
-    ? reviewCustomSignSamples(trainingSamples.map(({ sequence }) => sequence))
+    ? reviewCustomSignSamples(
+        trainingSamples.map(({ sequence }) => sequence),
+        trainingSamples.map(({ handSide }) => handSide),
+      )
     : null
   const currentPace = CUSTOM_SIGN_SAMPLE_PACES[currentPaceIndex] ?? 'normal'
+  const localSessionActive = liveState === 'listening' || liveState === 'training'
 
   useEffect(() => {
     const preview = trainingPreviewRef.current
@@ -127,6 +129,10 @@ export default function SignBridge() {
   // MediaRecorder machinery for Record & Translate.
   const liveGenerationRef = useRef(0)
   const localSessionRef = useRef<LocalAslSession | null>(null)
+
+  useEffect(() => {
+    localSessionRef.current?.setTrainingMode(customSignFormOpen)
+  }, [customSignFormOpen])
 
   // Provider availability for the optional Record & Translate feature.
   useEffect(() => {
@@ -203,14 +209,17 @@ export default function SignBridge() {
           if (generation !== liveGenerationRef.current) return
           if (status === 'error' && detail) setRecogniseError(detail)
           if (status === 'listening') setLiveState('listening')
+          if (status === 'waiting') setLiveState('waiting')
+          if (status === 'training') setLiveState('training')
         },
-        LIVE_RECOGNITION_WINDOW_MS[recognitionPace],
+        LIVE_RECOGNITION_WINDOW_MS,
       )
       if (generation !== liveGenerationRef.current) {
         session.stop()
         return
       }
       localSessionRef.current = session
+      session.setTrainingMode(customSignFormOpen)
       session.start(video)
     } catch (error) {
       if (generation === liveGenerationRef.current) {
@@ -231,7 +240,7 @@ export default function SignBridge() {
       return
     }
     const session = localSessionRef.current
-    if (liveState !== 'listening' || !session) {
+    if (!localSessionActive || !session) {
       setCustomSignNotice(t('modules.sign-bridge.customSignRequiresListening'))
       return
     }
@@ -257,7 +266,7 @@ export default function SignBridge() {
     if (trainingSamples.length !== expectedSampleCount || !sampleReview?.consistent) return
     const label = customSignLabel.trim()
     const session = localSessionRef.current
-    if (liveState !== 'listening' || !session || !label) {
+    if (!localSessionActive || !session || !label) {
       setTestSignNotice(t('modules.sign-bridge.customSignRequiresListening'))
       return
     }
@@ -279,8 +288,11 @@ export default function SignBridge() {
       let failedMatch: ReturnType<typeof matchCustomSign> = null
       let didPassAllHands = true
       for (const handSide of handsToTest) {
-        const testSequence = await session.recordExample(LIVE_RECOGNITION_WINDOW_MS.normal, setSampleProgress, handSide)
-        const match = matchCustomSign(testSequence, [...customSigns, draft], handSide)
+        const testSequence = await session.recordExample(CUSTOM_SIGN_TEST_WINDOW_MS, setSampleProgress, handSide)
+        // Validate the new template on its own. Existing signs should not make
+        // the training check fail just because the gestures are close; live
+        // recognition still compares against every saved sign.
+        const match = matchCustomSign(testSequence, [draft], handSide)
         if (match?.sign.id !== draft.id) {
           didPassAllHands = false
           failedMatch = match
@@ -308,7 +320,7 @@ export default function SignBridge() {
     const label = customSignLabel.trim()
     if (!label || trainingSamples.length !== expectedSampleCount || !testSignPassed) return
     const sequences = trainingSamples.map(({ sequence }) => sequence)
-    const review = reviewCustomSignSamples(sequences)
+    const review = reviewCustomSignSamples(sequences, trainingSamples.map(({ handSide }) => handSide))
     if (!review.consistent) {
       setCustomSignNotice(t('modules.sign-bridge.customSignSamplesInconsistent'))
       return
@@ -517,7 +529,9 @@ export default function SignBridge() {
               icon={<Hand size={19} aria-hidden="true" className="text-purple-deep" />}
               actions={(
                 <Button size="sm" variant="secondary" onClick={() => {
-                  setCustomSignFormOpen((open) => !open)
+                  const opening = !customSignFormOpen
+                  localSessionRef.current?.setTrainingMode(opening)
+                  setCustomSignFormOpen(opening)
                   setCustomSignNotice(null)
                 }}>
                   <Plus size={16} aria-hidden="true" />
@@ -567,7 +581,6 @@ export default function SignBridge() {
                         </div>
                       )}
                     </div>
-                    <p className="text-sm text-ink-soft">{t('modules.sign-bridge.framingHint')}</p>
                   </aside>
 
                   <div className="space-y-3">
@@ -641,7 +654,7 @@ export default function SignBridge() {
                     <div className="space-y-2 rounded-xl border border-purple-deep/20 bg-lavender-soft/25 p-3">
                       <p className="font-bold text-ink">{t('modules.sign-bridge.customSignTestTitle')}</p>
                       <p className="text-sm text-ink-soft">{t('modules.sign-bridge.customSignTestHint')}</p>
-                      {liveState === 'listening' ? (
+                      {localSessionActive ? (
                         <Button size="sm" variant="secondary" onClick={() => void testCustomSign()} disabled={capturingSample}>
                           <Hand size={16} aria-hidden="true" />
                           {t(testSignPassed ? 'modules.sign-bridge.customSignTestAgain' : 'modules.sign-bridge.customSignTestButton')}
@@ -666,7 +679,7 @@ export default function SignBridge() {
                       {t('modules.sign-bridge.startLiveForTraining')}
                     </Button>
                   ) : (
-                    <Button size="sm" onClick={() => void recordCustomSignSample()} disabled={liveState !== 'listening' || capturingSample || trainingSamples.length >= expectedSampleCount}>
+                    <Button size="sm" onClick={() => void recordCustomSignSample()} disabled={!localSessionActive || capturingSample || trainingSamples.length >= expectedSampleCount}>
                       <Circle size={14} className={capturingSample ? 'fill-red-500 text-red-500' : undefined} aria-hidden="true" />
                       {capturingSample ? t('modules.sign-bridge.recordingSignSample') : t('modules.sign-bridge.recordSignSample')}
                     </Button>
@@ -702,14 +715,18 @@ export default function SignBridge() {
                 {cameraOn ? t('modules.sign-bridge.cameraOn') : t('modules.sign-bridge.cameraOff')}
               </StatusPill>
               <StatusPill
-                state={liveState === 'listening' ? 'on' : 'off'}
+                state={liveState === 'listening' || liveState === 'waiting' ? 'on' : 'off'}
                 pulse={liveState === 'listening'}
               >
                 {liveState === 'loading'
                   ? t('modules.sign-bridge.localLoading')
-                  : liveState === 'listening'
+                  : liveState === 'training'
+                    ? t('modules.sign-bridge.localTrainingPaused')
+                    : liveState === 'listening'
                     ? t('modules.sign-bridge.localListening')
-                    : t('modules.sign-bridge.localReady')}
+                    : liveState === 'waiting'
+                      ? t('modules.sign-bridge.localWaitingForMovement')
+                      : t('modules.sign-bridge.localReady')}
               </StatusPill>
             </div>
           }
@@ -733,37 +750,31 @@ export default function SignBridge() {
             )}
             {!cameraOn && !customSignFormOpen && (
               <div className="absolute inset-0 grid place-items-center p-6">
-                <EmptyState icon={<CameraOff size={28} aria-hidden="true" />} title={t('modules.sign-bridge.cameraOff')}>
-                  {t('modules.sign-bridge.framingHint')}
-                </EmptyState>
-              </div>
-            )}
-            {cameraOn && !customSignFormOpen && (
-              <div className="absolute top-3 left-3 rounded-lg bg-black/50 px-3 py-1.5 text-sm text-white max-w-[80%]">
-                {t('modules.sign-bridge.framingHint')}
+                <EmptyState icon={<CameraOff size={28} aria-hidden="true" />} title={t('modules.sign-bridge.cameraOff')} />
               </div>
             )}
             {liveState !== 'idle' && !customSignFormOpen && (
               <div className="absolute top-3 right-3 flex items-center gap-2 rounded-lg bg-black/60 px-3 py-1.5 text-sm text-white" role="status">
-                <Circle size={10} className="fill-red-500 text-red-500" aria-hidden="true" />
-                {t('modules.sign-bridge.localListening')}
+                {liveState === 'waiting' ? (
+                  <Hand size={15} aria-hidden="true" />
+                ) : (
+                  <LoaderCircle size={15} className="animate-spin" aria-hidden="true" />
+                )}
+                {t(
+                  liveState === 'loading'
+                    ? 'modules.sign-bridge.localLoading'
+                    : liveState === 'waiting'
+                      ? 'modules.sign-bridge.localWaitingForMovement'
+                      : 'modules.sign-bridge.localListening',
+                )}
               </div>
             )}
           </div>
 
-          <div className="mt-4 max-w-sm">
-            <Select
-              label={t('modules.sign-bridge.customSignRecognitionSpeed')}
-              value={recognitionPace}
-              onChange={(event) => setRecognitionPace(event.target.value as RecognitionPace)}
-              disabled={liveState !== 'idle'}
-            >
-              <option value="faster">{t('modules.sign-bridge.customSignSpeedFaster')}</option>
-              <option value="normal">{t('modules.sign-bridge.customSignSpeedNormal')}</option>
-              <option value="slower">{t('modules.sign-bridge.customSignSpeedSlower')}</option>
-            </Select>
-            <p className="mt-1 text-sm text-ink-soft">{t('modules.sign-bridge.customSignSpeedHint')}</p>
-          </div>
+          <Alert tone="warning" className="mt-4">
+            <p>{t('modules.sign-bridge.recognitionHoldHint')}</p>
+            <p className="mt-1 text-sm">{t('modules.sign-bridge.recognitionConfidenceHint')}</p>
+          </Alert>
 
           <div className="mt-4 flex flex-wrap gap-3">
             {liveState === 'idle' && (

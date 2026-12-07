@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import speechRecognitionService, { RECOGNITION_LANGUAGES } from '@/services/speechRecognitionService'
+import { toSimplifiedChinese } from '@/utils/chineseScript'
 import { findHighlights, findImportantInfo, isQuestion, renderHighlighted } from '@/utils/highlighting'
 
 describe('speech recognition service', () => {
@@ -26,6 +27,17 @@ describe('speech recognition service', () => {
   it('stop() is safe when nothing is running', () => {
     expect(() => speechRecognitionService.stop()).not.toThrow()
     expect(speechRecognitionService.status).toBe('idle')
+  })
+})
+
+describe('Chinese transcript script normalization', () => {
+  it('converts traditional Mandarin and Cantonese captions to simplified characters', () => {
+    expect(toSimplifiedChinese('你好嗎？我係香港人，聽日見。')).toBe('你好吗？我系香港人，听日见。')
+  })
+
+  it('leaves non-Chinese text and already simplified captions unchanged', () => {
+    expect(toSimplifiedChinese('Hello, makan!')).toBe('Hello, makan!')
+    expect(toSimplifiedChinese('你好吗？')).toBe('你好吗？')
   })
 })
 

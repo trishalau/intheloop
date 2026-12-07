@@ -5,6 +5,7 @@ const SAMPLE_FRAMES = 18
 const LEGACY_FEATURE_COUNT = 66
 const HAND_FEATURE_COUNT = 67
 const FEATURE_COUNT = HAND_FEATURE_COUNT * 2 + 3
+const MIN_SIGN_CONFIDENCE = 0.6
 
 export type GestureSequence = number[][]
 export type CustomSignHandMode = 'one' | 'both'
@@ -133,6 +134,18 @@ export function sequenceFromFrames(frames: Frame[], handSide: SignHandSide = 'bo
   return resample(features)
 }
 
+/** Convert one-handed samples to a shared orientation so either hand can match. */
+function normalizeOneHandedness(sequence: GestureSequence, side: SignHandSide): GestureSequence {
+  if (side !== 'left') return sequence
+  return sequence.map((row) => {
+    if (row.length !== FEATURE_COUNT) return row
+    const normalized = [...row]
+    for (let index = 0; index < 63; index += 3) normalized[index] = -(normalized[index] ?? 0)
+    normalized[63] = -(normalized[63] ?? 0)
+    return normalized
+  })
+}
+
 export function loadCustomSigns(): CustomSign[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
@@ -182,15 +195,25 @@ function dtwDistance(left: GestureSequence, right: GestureSequence): number {
   return (costs[rows - 1]?.[columns - 1] ?? Infinity) / (left.length + right.length)
 }
 
+function median(values: number[]): number {
+  if (values.length === 0) return Infinity
+  const ordered = [...values].sort((left, right) => left - right)
+  const middle = Math.floor(ordered.length / 2)
+  return ordered.length % 2 === 1
+    ? ordered[middle] ?? Infinity
+    : ((ordered[middle - 1] ?? Infinity) + (ordered[middle] ?? Infinity)) / 2
+}
+
 /** Check whether the recorded examples are close enough to learn as one sign. */
-export function reviewCustomSignSamples(samples: GestureSequence[]): CustomSignSampleReview {
+export function reviewCustomSignSamples(samples: GestureSequence[], sampleHandSides?: SignHandSide[]): CustomSignSampleReview {
   if (samples.length < 2) return { consistent: false, mostDifferentSample: 0, maximumDistance: Infinity }
+  const comparableSamples = samples.map((sample, index) => normalizeOneHandedness(sample, sampleHandSides?.[index] ?? 'both'))
   const totals = samples.map(() => 0)
   const counts = samples.map(() => 0)
   let maximumDistance = 0
   for (let left = 0; left < samples.length; left += 1) {
     for (let right = left + 1; right < samples.length; right += 1) {
-      const distance = dtwDistance(samples[left]!, samples[right]!)
+      const distance = dtwDistance(comparableSamples[left]!, comparableSamples[right]!)
       totals[left] = (totals[left] ?? 0) + distance
       totals[right] = (totals[right] ?? 0) + distance
       counts[left] = (counts[left] ?? 0) + 1
@@ -207,11 +230,19 @@ export function matchCustomSign(sequence: GestureSequence, signs: CustomSign[], 
   if (signs.length === 0) return null
   const ranked = signs.map((sign) => ({
     sign,
-    distance: Math.min(...sign.samples.map((sample) => {
+    // Use the typical sample distance instead of the closest sample. A single
+    // accidental or unusually similar recording should not dominate a sign.
+    distance: median(sign.samples.map((sample, sampleIndex) => {
       const sampleWidth = sample[0]?.length
       if (sampleWidth === LEGACY_FEATURE_COUNT) return Infinity
       if (sign.handMode === 'one') {
         if ((handSide !== 'left' && handSide !== 'right') || !sign.sampleHandSides?.includes('left') || !sign.sampleHandSides.includes('right')) return Infinity
+        const sampleSide = sign.sampleHandSides[sampleIndex]
+        if (sampleSide !== 'left' && sampleSide !== 'right') return Infinity
+        return dtwDistance(
+          normalizeOneHandedness(sequence, handSide),
+          normalizeOneHandedness(sample, sampleSide),
+        )
       } else if (sign.handMode === 'both' && handSide !== 'both') return Infinity
       else if (sign.handMode === undefined) return Infinity
       return dtwDistance(sequence, sample)
@@ -219,8 +250,11 @@ export function matchCustomSign(sequence: GestureSequence, signs: CustomSign[], 
   })).sort((a, b) => a.distance - b.distance)
   const best = ranked[0]
   const next = ranked[1]
+  const confidence = best
+    ? Math.max(0.5, Math.min(0.99, 1 - best.distance / 0.56))
+    : 0
   // A wide threshold makes unrelated hand poses match whichever sign happens
   // to be closest (often a waving "Hi"). Prefer a miss over a confident lie.
-  if (!best || best.distance > 0.28 || (next && next.distance - best.distance < 0.07)) return null
-  return { ...best, confidence: Math.max(0.5, Math.min(0.99, 1 - best.distance / 0.56)) }
+  if (!best || best.distance > 0.28 || confidence < MIN_SIGN_CONFIDENCE || (next && next.distance - best.distance < 0.07)) return null
+  return { ...best, confidence }
 }

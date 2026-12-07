@@ -8,7 +8,12 @@ import speechRecognitionService, {
   type TranscriptSegment,
 } from '@/services/speechRecognitionService'
 
-export function useSpeechRecognition() {
+interface SpeechRecognitionOptions {
+  /** Optional display normalization for recognized speech; typed text is unchanged. */
+  normalizeSpeechText?: (text: string) => string
+}
+
+export function useSpeechRecognition({ normalizeSpeechText }: SpeechRecognitionOptions = {}) {
   const [status, setStatus] = useState<SpeechStatus>(speechRecognitionService.status)
   const [segments, setSegments] = useState<TranscriptSegment[]>([])
   const [interim, setInterim] = useState('')
@@ -22,18 +27,22 @@ export function useSpeechRecognition() {
       setLastError(speechRecognitionService.lastError)
     })
     const unsubSegment = speechRecognitionService.onSegment((segment) => {
-      setSegments((prev) => [...prev, segment])
+      const normalizedSegment = segment.source === 'speech' && normalizeSpeechText
+        ? { ...segment, text: normalizeSpeechText(segment.text) }
+        : segment
+      setSegments((prev) => [...prev, normalizedSegment])
     })
     const unsubInterim = speechRecognitionService.onInterim((text) => {
-      setInterim(text)
-      if (text) startRef.current = startRef.current || Date.now()
+      const normalizedText = normalizeSpeechText ? normalizeSpeechText(text) : text
+      setInterim(normalizedText)
+      if (normalizedText) startRef.current = startRef.current || Date.now()
     })
     return () => {
       unsubStatus()
       unsubSegment()
       unsubInterim()
     }
-  }, [])
+  }, [normalizeSpeechText])
 
   // Session duration timer.
   useEffect(() => {

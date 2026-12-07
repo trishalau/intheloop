@@ -190,6 +190,16 @@ class TestPromptHelpers:
 class TestGeminiModelFallback:
     """The generate() fallback chain retries other models on 404/429/503."""
 
+    def test_talk_together_uses_a_multi_model_chain_and_reasonable_timeout(self):
+        from app.routes.conversations import FAST_TEXT_MODEL_CHAIN, FAST_TEXT_REQUEST_TIMEOUT_SECONDS
+
+        assert FAST_TEXT_MODEL_CHAIN == [
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
+            "gemini-3.8-flash",
+        ]
+        assert FAST_TEXT_REQUEST_TIMEOUT_SECONDS == 10
+
     def _service(self):
         from app.services.gemini_service import GeminiService
 

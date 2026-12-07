@@ -29,6 +29,7 @@ import { StatusPill } from '@/components/shared/StatusPill'
 import { isQuestion } from '@/utils/highlighting'
 import { formatDuration, formatTimestamp, cn } from '@/utils/helpers'
 import { inferTranscriptLanguage } from '@/utils/transcriptLanguage'
+import { toSimplifiedChinese } from '@/utils/chineseScript'
 import type { LanguageCode } from '@/types'
 
 type Phase = 'setup' | 'live' | 'ended'
@@ -53,6 +54,7 @@ interface AskAnswer {
 }
 
 type AskIntent = 'missed' | 'decided' | 'questions_for_user' | 'dates' | 'everything'
+const AI_REQUEST_TIMEOUT_MS = 40_000
 
 const CATCH_UP_RANGES = [
   { key: '1', minutes: 1 },
@@ -65,7 +67,7 @@ export default function TalkTogether() {
   const { t, language } = useI18n()
   const { settings } = useSettings()
   const mod = getModule('talk-together')
-  const speech = useSpeechRecognition()
+  const speech = useSpeechRecognition({ normalizeSpeechText: toSimplifiedChinese })
   const [phase, setPhase] = useState<Phase>('setup')
   const [recognitionLanguage, setRecognitionLanguage] = useState(MIX_LANGUAGE_CODE)
   const [responseDraft, setResponseDraft] = useState('')
@@ -218,7 +220,7 @@ export default function TalkTogether() {
         segments,
         ...(sinceMs === undefined ? {} : { sinceMs }),
         outputLanguage: settings.language,
-      })
+      }, undefined, AI_REQUEST_TIMEOUT_MS)
       setSummary(result.summary)
     } catch (err) {
       const status = (err as { status?: number }).status
@@ -241,7 +243,7 @@ export default function TalkTogether() {
         question: q,
         ...(intent ? { intent } : {}),
         outputLanguage: settings.language,
-      })
+      }, undefined, AI_REQUEST_TIMEOUT_MS)
       setAskAnswer(result.answer)
     } catch (err) {
       const status = (err as { status?: number }).status
@@ -293,7 +295,7 @@ export default function TalkTogether() {
           const result = await api.post<{ translations: string[] }>('/api/translate', {
             outputLanguage: targetLanguage,
             texts: batch.map((segment) => segment.text),
-          })
+          }, undefined, AI_REQUEST_TIMEOUT_MS)
           if (result.translations?.length !== batch.length || result.translations.some((text) => !text)) {
             throw new Error('translation-count-mismatch')
           }
@@ -404,7 +406,7 @@ export default function TalkTogether() {
       const result = await api.post<{ translations: string[] }>('/api/translate', {
         outputLanguage: language,
         texts: [segment.text],
-      })
+      }, undefined, AI_REQUEST_TIMEOUT_MS)
       const translatedText = result.translations?.[0]
       if (!translatedText) throw new Error('translation-empty')
       setTranslations((current) => ({ ...current, [key]: { text: translatedText, target: language } }))
