@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bell, MessageCircle, Mic, SkipForward, Users, Video } from 'lucide-react'
+import { Bell, CalendarCheck, Hand, ListChecks, MessageCircle, Phone, SkipForward, Users } from 'lucide-react'
 import { useI18n } from '@/contexts/I18nContext'
 import storageService from '@/services/storageService'
 import { Button } from '@/components/ui/Button'
@@ -17,9 +17,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const steps = [
     { icon: Bell, title: t('onboarding.steps.hearhome.title'), text: t('onboarding.steps.hearhome.text') },
     { icon: Users, title: t('onboarding.steps.talktogether.title'), text: t('onboarding.steps.talktogether.text') },
-    { icon: Video, title: t('onboarding.steps.signbridge.title'), text: t('onboarding.steps.signbridge.text') },
+    { icon: Hand, title: t('onboarding.steps.signbridge.title'), text: t('onboarding.steps.signbridge.text') },
     { icon: MessageCircle, title: t('onboarding.steps.speakforme.title'), text: t('onboarding.steps.speakforme.text') },
-    { icon: Mic, title: t('onboarding.steps.permissions.title'), text: t('onboarding.steps.permissions.text') },
+    { icon: Phone, title: t('onboarding.steps.voicebridge.title'), text: t('onboarding.steps.voicebridge.text') },
+    { icon: CalendarCheck, title: t('onboarding.steps.clearvisit.title'), text: t('onboarding.steps.clearvisit.text') },
+    { icon: ListChecks, title: t('onboarding.steps.queuesense.title'), text: t('onboarding.steps.queuesense.text') },
   ]
   const isLast = step === steps.length - 1
   const Icon = steps[step].icon

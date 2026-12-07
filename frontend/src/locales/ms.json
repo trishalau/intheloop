@@ -612,7 +612,7 @@
     "getStarted": "Mula",
     "next": "Seterusnya",
     "skip": "Langkau",
-    "doneHint": "Anda boleh menukar bahasa, saiz teks dan banyak lagi dalam Tetapan.",
+    "doneHint": "Anda boleh menukar bahasa, saiz teks dan banyak lagi dalam Tetapan. Mikrofon atau kamera hanya dihidupkan apabila anda memulakan ciri yang memerlukannya.",
     "steps": {
       "hearhome": {
         "title": "HearHome — lihat bunyi di sekeliling",
@@ -630,9 +630,17 @@
         "title": "SpeakForMe — katakan cara anda",
         "text": "Taip dan aplikasi menyebut untuk anda. Frasa pantas, kegemaran dan kad skrin penuh besar untuk saat bersemuka."
       },
-      "permissions": {
-        "title": "Anda yang mengawal",
-        "text": "Mikrofon dan kamera hanya dihidupkan apabila anda menekan Mula, dan sentiasa menunjukkan penunjuk yang jelas. Tiada apa-apa dirakam atau disimpan."
+      "voicebridge": {
+        "title": "VoiceBridge — fahami mesej suara",
+        "text": "Muat naik mesej suara untuk mendapatkan transkrip, terjemahan dan butiran penting, kemudian gunakan cadangan balasan untuk membantu anda menjawab."
+      },
+      "clearvisit": {
+        "title": "ClearVisit — bersedia untuk temu janji",
+        "text": "Sediakan soalan, ikuti perbualan dengan sari kata langsung, dan simpan nota serta langkah seterusnya selepas lawatan anda."
+      },
+      "queuesense": {
+        "title": "QueueSense — tahu apabila nombor anda dipanggil",
+        "text": "Ikuti nombor giliran dan pengumuman awam dengan amaran visual apabila tiba giliran anda."
       }
     }
   },

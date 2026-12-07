@@ -612,7 +612,7 @@
     "getStarted": "Get started",
     "next": "Next",
     "skip": "Skip",
-    "doneHint": "You can change the language, text size and more in Settings.",
+    "doneHint": "You can change language, text size and more in Settings. The microphone or camera turns on only when you start a feature that needs it.",
     "steps": {
       "hearhome": {
         "title": "HearHome — see the sounds around you",
@@ -630,9 +630,17 @@
         "title": "SpeakForMe — say it your way",
         "text": "Type and the app speaks for you. Quick phrases, favourites and a big full-screen card for face-to-face moments."
       },
-      "permissions": {
-        "title": "You're in control",
-        "text": "The microphone and camera are only ever turned on when you press Start, and always show a clear indicator. Nothing is recorded or stored."
+      "voicebridge": {
+        "title": "VoiceBridge — understand voice messages",
+        "text": "Upload a voice message to get a transcript, translation and key details, then use suggested replies to help you respond."
+      },
+      "clearvisit": {
+        "title": "ClearVisit — feel prepared for appointments",
+        "text": "Prepare questions, follow the conversation with live captions, and keep clear notes and next steps after your visit."
+      },
+      "queuesense": {
+        "title": "QueueSense — know when your number is called",
+        "text": "Follow spoken queue numbers and public announcements with visual alerts when it is your turn."
       }
     }
   },
