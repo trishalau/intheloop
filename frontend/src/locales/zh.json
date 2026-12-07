@@ -281,6 +281,7 @@
       "cameraUnavailable": "无法启动摄像头。",
       "flipCamera": "切换摄像头",
       "framingHint": "请在光线充足的地方，让完成这个手势所需的手清楚入镜。",
+      "liveRecognitionTip": "识别可能需要一点时间。请保持手部不动，直到手势显示出来；如果没有识别到，请再做一次。",
       "recognitionFailed": "识别失败，请重试。",
       "recognitionResults": "识别结果",
       "noResultsYet": "识别出的文字将显示在这里",

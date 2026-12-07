@@ -281,6 +281,7 @@
       "cameraUnavailable": "The camera could not be started.",
       "flipCamera": "Switch camera",
       "framingHint": "Keep the hand or hands used for this sign clearly in frame with good lighting.",
+      "liveRecognitionTip": "It may take a moment to recognize your sign. Hold your hand still until it appears; if it doesn't, repeat the sign.",
       "recognitionFailed": "Recognition failed. Please try again.",
       "recognitionResults": "Recognition results",
       "noResultsYet": "Recognised text will appear here",

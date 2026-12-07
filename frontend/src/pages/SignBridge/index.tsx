@@ -786,6 +786,9 @@ export default function SignBridge() {
               )
             )}
           </div>
+          <p className="mt-3 text-sm text-ink-soft">
+            {t('modules.sign-bridge.liveRecognitionTip')}
+          </p>
         </CardContent>
       </Card>
 

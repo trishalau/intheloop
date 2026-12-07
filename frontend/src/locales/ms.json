@@ -281,6 +281,7 @@
       "cameraUnavailable": "Kamera tidak dapat dimulakan.",
       "flipCamera": "Tukar kamera",
       "framingHint": "Pastikan tangan yang digunakan untuk isyarat ini kelihatan jelas dalam bingkai dengan pencahayaan yang baik.",
+      "liveRecognitionTip": "Pengecaman mungkin mengambil sedikit masa. Kekalkan tangan anda sehingga isyarat muncul. Jika masih belum dikenal pasti, ulangi isyarat itu.",
       "recognitionFailed": "Pengecaman gagal. Sila cuba semula.",
       "recognitionResults": "Keputusan pengecaman",
       "noResultsYet": "Teks yang dikenali akan muncul di sini",
