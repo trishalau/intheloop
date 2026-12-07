@@ -91,6 +91,7 @@ export default function ClearVisit() {
   const [appointmentDate, setAppointmentDate] = useState(() => savedAppointment?.date ?? '')
   const [appointmentTime, setAppointmentTime] = useState(() => savedAppointment?.time ?? '')
   const [appointmentSaveState, setAppointmentSaveState] = useState<'saved' | 'error' | null>(() => savedAppointment ? 'saved' : null)
+  const [calendarExportState, setCalendarExportState] = useState<'ready' | 'error' | null>(null)
   const [notes, setNotes] = useState(() => storageService.get<string>(NOTES_KEY, ''))
   const [questions, setQuestions] = useState<{ text: string; asked: boolean }[]>(() =>
     storageService.get<{ text: string; asked: boolean }[]>(QUESTIONS_KEY, []),
@@ -177,9 +178,13 @@ export default function ClearVisit() {
   }
 
   const addAppointmentToCalendar = () => {
-    if (!appointmentDate || !appointmentTime || !saveAppointmentDetails()) return
+    setCalendarExportState(null)
+    if (!appointmentDate || !appointmentTime) return
     const start = new Date(`${appointmentDate}T${appointmentTime}:00`)
-    if (Number.isNaN(start.getTime())) return
+    if (Number.isNaN(start.getTime())) {
+      setCalendarExportState('error')
+      return
+    }
     const end = new Date(start.getTime() + 60 * 60 * 1000)
     const eventTitle = title.trim() || t(`modules.clear-visit.types.${appointmentType}`)
     const lines = [
@@ -199,12 +204,25 @@ export default function ClearVisit() {
       'END:VCALENDAR',
     ]
     const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `clearvisit-${appointmentDate}.ics`
-    anchor.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    let url: string | null = null
+    try {
+      url = URL.createObjectURL(blob)
+      anchor.href = url
+      anchor.download = `clearvisit-${appointmentDate}.ics`
+      anchor.style.display = 'none'
+      document.body.appendChild(anchor)
+      anchor.click()
+      setCalendarExportState('ready')
+    } catch {
+      setCalendarExportState('error')
+    } finally {
+      anchor.remove()
+      if (url) {
+        const objectUrl = url
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000)
+      }
+    }
   }
 
   const generateSummary = async () => {
@@ -394,6 +412,11 @@ export default function ClearVisit() {
                 </Button>
               </div>
               <p className="mt-2 text-sm text-ink-soft">{t('modules.clear-visit.calendarHelp')}</p>
+              {calendarExportState && (
+                <p className={cn('mt-2 text-sm', calendarExportState === 'ready' ? 'text-green-700' : 'text-red-700')} role="status" aria-live="polite">
+                  {t(calendarExportState === 'ready' ? 'modules.clear-visit.calendarExportReady' : 'modules.clear-visit.calendarExportFailed')}
+                </p>
+              )}
               {appointmentSaveState && (
                 <p className={cn('mt-2 text-sm', appointmentSaveState === 'saved' ? 'text-green-700' : 'text-red-700')} role="status" aria-live="polite">
                   {t(appointmentSaveState === 'saved' ? 'modules.clear-visit.appointmentSaved' : 'modules.clear-visit.appointmentSaveFailed')}

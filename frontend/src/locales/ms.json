@@ -459,6 +459,8 @@
       "saveAppointmentChanges": "Simpan perubahan",
       "addToCalendar": "Tambah ke kalendar",
       "calendarHelp": "Muat turun acara satu jam yang boleh dibuka atau diimport ke Google Calendar, Apple Calendar atau Outlook.",
+      "calendarExportReady": "Fail kalendar telah dibuat. Buka fail itu dan pilih aplikasi kalendar untuk menambah acara.",
+      "calendarExportFailed": "Fail kalendar tidak dapat dibuat. Semak tarikh dan masa temu janji, kemudian cuba lagi.",
       "calendarEventDescription": "Dirancang dengan InTheLoop ClearVisit.",
       "appointmentSaved": "Butiran temu janji disimpan pada peranti ini.",
       "appointmentSaveFailed": "Butiran tidak dapat disimpan. Semak storan pelayar dan cuba lagi.",

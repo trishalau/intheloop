@@ -459,6 +459,8 @@
       "saveAppointmentChanges": "Save changes",
       "addToCalendar": "Add to calendar",
       "calendarHelp": "Downloads a one-hour event file you can open or import in Google, Apple, or Outlook Calendar.",
+      "calendarExportReady": "Calendar file created. Open it and choose your calendar app to add the event.",
+      "calendarExportFailed": "Could not create the calendar file. Check the appointment date and time, then try again.",
       "calendarEventDescription": "Planned with InTheLoop ClearVisit.",
       "appointmentSaved": "Appointment details saved on this device.",
       "appointmentSaveFailed": "Could not save details. Check browser storage and try again.",

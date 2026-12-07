@@ -459,6 +459,8 @@
       "saveAppointmentChanges": "保存更改",
       "addToCalendar": "添加到日历",
       "calendarHelp": "下载一个一小时的日历事件文件，可在 Google、Apple 或 Outlook 日历中打开或导入。",
+      "calendarExportReady": "日历文件已创建。打开文件并选择日历应用以添加事件。",
+      "calendarExportFailed": "无法创建日历文件。请检查预约日期和时间后重试。",
       "calendarEventDescription": "使用 InTheLoop ClearVisit 规划。",
       "appointmentSaved": "预约详情已保存在此设备上。",
       "appointmentSaveFailed": "无法保存详情。请检查浏览器存储后重试。",
