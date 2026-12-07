@@ -1,14 +1,14 @@
 /**
  * Environmental sound recognition service (HearHome, Phase 2).
  *
- * Real pipeline: microphone chunks (MediaRecorder) → backend YAMNet
+ * Real pipeline: microphone chunks (MediaRecorder) → browser YAMNet
  * inference → category mapping → confidence filtering → temporal
  * smoothing → duplicate suppression → notifications/history.
  *
- * Audio is sent to the backend for inference; raw audio is never stored.
+ * Audio stays on-device; raw audio is never uploaded or stored.
  */
 
-import { api } from './api'
+import browserYamnetService from './browserYamnetService'
 
 /** Minimal console logger (service layer has no UI context). */
 const logger = {
@@ -58,7 +58,7 @@ export type PipelineStatus =
 // Tunables (see docs/hearhome_model.md for the reasoning)
 // ---------------------------------------------------------------------------
 
-/** Chunk length sent to the backend. 1 s captures a full YAMNet window. */
+/** Chunk length classified in the browser. 1 s captures a full YAMNet window. */
 const CHUNK_MS = 1000
 /**
  * Temporal smoothing: most categories must win N consecutive chunks
@@ -69,7 +69,7 @@ const CONFIRM_WINDOW = 2
 /** Moving-average threshold for confirmation. */
 const CONFIRM_THRESHOLD = 0.35
 /** Brief knocks may only appear in one 1 s chunk, so confirm them at the
- * backend's candidate threshold instead of requiring a second chunk. */
+ * candidate threshold instead of requiring a second chunk. */
 const CATEGORY_CONFIRMATION: Record<string, { window: number; threshold: number }> = {
   doorbell: { window: 1, threshold: 0.12 },
   knock: { window: 1, threshold: 0.12 },
@@ -89,7 +89,7 @@ const CATEGORY_COOLDOWN_MS: Record<string, number> = {
   rain: 60_000,
   laughter: 8000,
 }
-/** Frontend mirror of the backend category map for label attribution. */
+/** YAMNet labels grouped into the app's sound categories. */
 const CATEGORY_HINT_LABELS = new Map<string, string[]>([
   ['doorbell', ['Doorbell', 'Chime', 'Beep, bleep', 'Sound effect']],
   ['knock', ['Knock', 'Door']],
@@ -146,7 +146,7 @@ const soundRecognitionService = {
 
   /**
    * Start listening: takes ownership of the mic via audioService,
-   * then records 1-second chunks for backend classification.
+   * then records 1-second chunks for browser-side classification.
    */
   async start(): Promise<boolean> {
     if (this.status === 'listening' || this.status === 'model-loading') return true
@@ -154,9 +154,11 @@ const soundRecognitionService = {
     this.recentClockEvidenceAt = []
 
     this.setStatus('model-loading')
-    const modelProbe = await this.probeModelWithRetry()
-    if (modelProbe !== 'ready') {
-      this.setStatus(modelProbe)
+    try {
+      await browserYamnetService.load()
+    } catch (err) {
+      logger.warn('could not load browser YAMNet model', err)
+      this.setStatus('model-unavailable')
       return false
     }
 
@@ -282,80 +284,26 @@ const soundRecognitionService = {
     this.recentClockEvidenceAt = []
     this.activeRequests = 0
     this.paused = false
+    browserYamnetService.dispose()
     void import('./audioService').then((m) => m.default.release())
     this.setStatus('idle')
-  },
-
-  // -- model probe --------------------------------------------------------
-
-  /** Ask the backend whether YAMNet is ready (no audio sent). */
-  async probeModel(): Promise<boolean> {
-    try {
-      const caps = await api.capabilities()
-      return caps.features?.audio_classify === true
-    } catch {
-      return false
-    }
-  },
-
-  /**
-   * Probe with patience: the backend starts loading YAMNet in a background
-   * thread on first use. Initial TensorFlow import and model download can
-   * take longer on a free CPU-only host, so wait before declaring failure.
-   */
-  async probeModelWithRetry(totalMs = 120_000): Promise<'ready' | 'model-unavailable' | 'network-error'> {
-    const started = Date.now()
-    let sawLoading = false
-    while (Date.now() - started < totalMs) {
-      try {
-        const caps = await api.capabilities()
-        if (caps.features?.audio_classify === true) return 'ready'
-        const loading = (caps as { sound_model?: { loading?: boolean } }).sound_model?.loading
-        if (loading) sawLoading = true
-        else if (sawLoading) {
-          // Was loading, stopped, still unavailable → genuine failure.
-          return 'model-unavailable'
-        }
-      } catch {
-        // Keep a connection problem distinct from a responding backend
-        // whose sound model failed to load.
-        return 'network-error'
-      }
-      await new Promise((r) => setTimeout(r, 1_500))
-    }
-    return 'model-unavailable'
   },
 
   // -- classification + post-processing ------------------------------------
 
   async classifyChunk(blob: Blob): Promise<void> {
-    // Prevent overlapping requests from accumulating.
-    if (this.activeRequests >= 2 || this.status !== 'listening') return
+    // Skip overlapping inference on devices that need more than one second.
+    if (this.activeRequests >= 1 || this.status !== 'listening') return
     this.activeRequests++
     try {
-      const result = await api.uploadFile<ClassifyResponse>('/api/audio/classify', blob)
+      const result = await browserYamnetService.classify(blob)
       this.processDetections(result)
     } catch (err) {
-      const status = (err as { status?: number }).status
-      if (status === 503) {
-        this.setStatus('model-unavailable')
-      } else if (status === 400) {
-        // Decode failure (e.g. an unusable chunk) — skip this chunk but
-        // KEEP listening; monitoring must not stop over one bad window.
-        logger.warn('chunk rejected (decode failure); continuing')
-      } else {
-        this.setStatus('network-error')
-      }
-      // Brief backoff so a dead backend isn't hammered every second.
-      await new Promise((r) => setTimeout(r, 2000))
+      // Skip one malformed container; the next recorder window is a fresh
+      // chunk and can still be decoded locally.
+      logger.warn('could not classify this browser audio chunk; continuing', err)
     } finally {
-      this.activeRequests--
-      // Recover from transient error states when the recorder is still
-      // running (re-read status — it may have changed since the catch).
-      const current = this.status as PipelineStatus
-      if ((current === 'network-error' || current === 'interrupted') && this.recorder?.state === 'recording') {
-        this.setStatus('listening')
-      }
+      this.activeRequests = Math.max(0, this.activeRequests - 1)
     }
   },
 
@@ -447,7 +395,7 @@ const soundRecognitionService = {
     }
   },
 
-  /** Frontend mirror of the backend category map for label attribution. */
+  /** YAMNet labels grouped into the app's sound categories. */
   labelMatchesCategory(label: string, category: string): boolean {
     return CATEGORY_HINT_LABELS.get(category)?.includes(label) ?? false
   },

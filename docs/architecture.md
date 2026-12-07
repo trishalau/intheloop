@@ -12,8 +12,8 @@ for recorded clips and sampled webcam frames; the backend keeps the API key.
 
 ```text
 ┌────────────────────────────┐        ┌───────────────────────────┐
-│  Frontend (React SPA)      │  HTTP  │  Backend (Flask)          │
-│  Vercel (planned)          │ ────►  │  Render (planned)         │
+│  Frontend (React SPA)      │  /api  │  Backend (Flask)          │
+│  Vercel web service        │ ────►  │  Vercel Python service    │
 │                            │  JSON  │                           │
 │  services/ layer owns:     │        │  app factory + blueprints │
 │  · microphone (WebAudio)   │        │  · /api/health, /config,  │
@@ -22,12 +22,7 @@ for recorded clips and sampled webcam frames; the backend keeps the API key.
 │  · notifications (visual)  │        │    future module routes   │
 │  · local storage/activity  │        │  · Gemini service (keys   │
 │  · api client (fetch)      │        │    never leave backend)   │
-└────────────────────────────┘        └────────────┬──────────────┘
-                                                   │ (later phases)
-                                        ┌──────────▼──────────┐
-                                        │  Supabase Postgres   │
-                                        │  RLS-protected       │
-                                        └─────────────────────┘
+└────────────────────────────┘        └──────────────────────────┘
 ```
 
 Key principles:
@@ -90,15 +85,7 @@ preferences (Settings exposes all three) because users mix them in practice
   model listing and a minimal connectivity ping. `is_available()` verifies the
   configured model actually exists for the key instead of assuming.
 
-## 4. Database (prepared, not yet required)
-
-`database/migrations/001_initial_schema.sql` creates 12 tables with PKs, FKs,
-timestamps, ownership columns and indexes. `002_rls_policies.sql` enables
-row-level security with owner-only policies on every user-owned table, plus
-parent-owned policies for transcript segments/summaries. Phase 1 runs in
-guest mode with no anonymous writes.
-
-## 5. Technical feasibility investigation (flagship modules)
+## 4. Technical feasibility investigation (flagship modules)
 
 ### 5.1 HearHome (environmental sound)
 
@@ -106,19 +93,22 @@ guest mode with no anonymous writes.
 mobilenet taking 0.96 s mono waveforms at 16 kHz, outputting scores over 521
 AudioSet classes.
 
-- ✅ **Availability:** TFLite and TF-Hub versions exist and run on CPU. A
-  TFLite build is ~4 MB, well within Render's free-tier memory.
+- ✅ **Availability:** Google's YAMNet TensorFlow.js graph model runs in
+  supported browsers using WebGL, with a CPU fallback.
 - ✅ **Relevant classes:** doorbell, knock, phone ring, dog bark, timer/
   alarm, appliance hum, speech and music all exist among AudioSet classes —
   matching the planned categories.
-- ✅ **Preprocessing:** decode to 16 kHz mono PCM; we will reuse the browser's
-  `AudioContext` (48 kHz) and resample server-side with numpy/scipy.
-- ✅ **Server vs browser (DECIDED, implemented):** **backend inference.**
-  The backend owns the ML budget, avoids shipping TFJS to every client,
-  and works on Safari/iOS. 1-second WebM/opus chunks from `MediaRecorder`
-  go to `POST /api/audio/classify` (7–180 ms measured inference).
-- ⚠️ **Latency:** batching at 1 s chunks gives ~1.5–2 s end-to-end detection
-  latency — acceptable for a doorbell/knock assistant.
+- ✅ **Preprocessing:** decode microphone chunks to mono 16 kHz PCM in the
+  browser before inference.
+- ✅ **Server vs browser (updated):** HearHome now runs the TensorFlow.js
+  YAMNet model in the browser. The model is served from the frontend's static
+  assets and cached in IndexedDB after its first load. One-second audio chunks
+  stay on the device. The optional backend route is only for local diagnostics;
+  it is not included in the hosted Python service because its TensorFlow bundle
+  exceeds Vercel's serverless size limit.
+- ⚠️ **Latency:** the first browser visit downloads and initializes the model;
+  later visits can load its cached copy. Classification runs locally, but slow
+  devices may take longer per chunk.
 - ⚠️ **Limitations:** browsers throttle `getUserMedia` when the tab is
   backgrounded (especially mobile Safari/Chrome) — documented as a known
   limitation; a PWA with wake-lock API is the Phase 6 mitigation. YAMNet
@@ -180,7 +170,7 @@ The provider comparisons below are historical and are not used by the app:
   with an honest "not connected" default until Phase 4 wires Sensifai
   through a Flask proxy so keys stay server-side.
 
-## 6. Risks and blockers carried forward
+## 5. Risks and blockers carried forward
 
 | # | Risk | Phase | Mitigation | Status |
 | --- | --- | --- | --- | --- |
@@ -189,20 +179,19 @@ The provider comparisons below are historical and are not used by the app:
 | R3 | YAMNet false positives on similar sounds | 2 | 2-chunk confirmation + cooldowns + tunable thresholds | implemented |
 | R4 | Whisper CPU latency on free hosting tier | 3 | chunked streaming; upgrade tier if needed | open |
 | R5 | Web Speech API unavailable (Firefox/Safari) | 3 | Whisper server fallback path | open |
-| R6 | Render free-tier cold starts (TF model now loaded per process) | 6 | health-check pinger; keep-on-instance tier | open |
-| R7 | 20 MB upload limits on serverless hosts | 5 | direct client→Supabase storage upload path | open |
+| R6 | Cold starts on hosted API requests | 6 | Vercel Fluid compute; no separate sleeping Render service | partially mitigated |
 | R8 | Sensifai latency unverified | 4 | measure with live key before UX commitment | open |
 
-## 7. Decisions log
+## 6. Decisions log
 
 - Backend port default **8000** (macOS AirPlay occupies 5000).
 - Gemini via REST `generativelanguage.googleapis.com` rather than the SDK —
   fewer dependencies for Phase 1; SDK can come with Phase 3.
-- Activity and settings stay local (guest mode) until accounts exist —
-  no anonymous writes to shared tables.
+- Activity and settings stay in browser storage (guest mode).
 - Central module config drives the UI — one place to add a module.
-- **Phase 2:** backend YAMNet inference over browser TFJS (one model load,
-  Safari-safe, centralised thresholds); 1 s MediaRecorder chunk cadence.
+- **Phase 2:** browser-side TensorFlow.js YAMNet (static model assets, local
+  caching, no audio upload); 1 s MediaRecorder chunk cadence. Optional backend
+  classification remains for diagnostics.
 - **Phase 2:** SignBridge revised to ASL dictation; video calling code
   removed; ASL provider abstraction prepared with Sensifai as Phase 4
   primary.

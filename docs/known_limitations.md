@@ -44,10 +44,11 @@ Honest, verified limitations of the current release.
   a model fallback chain mitigates but does not eliminate this.
 
 ## Deployment
-- Not yet publicly deployed: all configs are ready (see
-  docs/deployment.md); hosting signup and secret entry are manual.
-- Render free tier sleeps after inactivity (~60 s cold start
-  including YAMNet load).
+- The Vercel deployment serves the Flask API and frontend on one domain.
+  Serverless API functions may still have a brief cold start.
+- HearHome runs YAMNet in the browser. The first visit downloads about 12 MB
+  of model weights; the browser caches them for later visits. First-use time
+  depends on the visitor's connection and device.
 
 ## Privacy
 - Speech recognition in Chrome/Edge processes audio via Google's

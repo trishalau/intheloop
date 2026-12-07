@@ -1,9 +1,14 @@
 /**
  * Central API client — all backend communication goes through here.
- * Backend URL comes from VITE_API_BASE_URL (never hardcoded in components).
+ * Production uses the same-origin Flask API; local development can override
+ * the backend URL with VITE_API_BASE_URL.
  */
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+// Production frontend and Flask API share the Vercel domain. Local dev keeps
+// the separate Flask server URL, which can be overridden in frontend/.env.
+const BASE_URL = import.meta.env.PROD
+  ? ''
+  : (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000')
 const DEFAULT_TIMEOUT_MS = 15_000
 
 export class ApiError extends Error {
@@ -93,14 +98,12 @@ export const api = {
   baseUrl: BASE_URL,
 
   async health(signal?: AbortSignal): Promise<HealthResponse> {
-    // A free Render backend can take 50+ seconds to wake from sleep.
-    const body = await request<Envelope<HealthResponse>>('/api/health', { signal, timeoutMs: 65000 })
+    const body = await request<Envelope<HealthResponse>>('/api/health', { signal, timeoutMs: 30000 })
     return body.data ?? { status: 'unknown', environment: 'unknown', version: '', time: '' }
   },
 
   async capabilities(signal?: AbortSignal): Promise<CapabilitiesResponse> {
-    // A sleeping Render instance may need close to a minute to wake.
-    const body = await request<Envelope<CapabilitiesResponse>>('/api/capabilities', { signal, timeoutMs: 65000 })
+    const body = await request<Envelope<CapabilitiesResponse>>('/api/capabilities', { signal, timeoutMs: 30000 })
     return body.data ?? { gemini: false, database: false, features: {} }
   },
 

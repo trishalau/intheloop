@@ -108,9 +108,9 @@
       "fullscreenAlert": "Amaran skrin penuh",
       "showScores": "Tunjukkan skor model",
       "hideScores": "Sembunyikan skor model",
-      "modelUnavailable": "Perkhidmatan pengecaman bunyi tidak dapat dihubungi. Sila semak sambungan anda dan cuba semula.",
+      "modelUnavailable": "Model bunyi tidak dapat dimuatkan. Semak sambungan internet dan cuba lagi.",
       "interrupted": "Pemantauan terganggu. Tekan Mula Mendengar untuk menyambung.",
-      "privacyNote": "Audio mikrofon anda dihantar ke perkhidmatan intheloop. untuk mengecam bunyi, dan tidak pernah dirakam atau disimpan. Henti mendengar pada bila-bila masa.",
+      "privacyNote": "HearHome menganalisis audio mikrofon pada peranti ini. Audio tidak dimuat naik atau disimpan. Hentikan pendengaran pada bila-bila masa.",
       "groups": {
         "door": "Pintu dan pelawat",
         "ringingAndAlarms": "Deringan dan penggera",

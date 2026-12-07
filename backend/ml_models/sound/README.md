@@ -1,14 +1,24 @@
-# HearHome sound model
+# Optional backend sound-classifier files
 
-The YAMNet model weights (TensorFlow Hub, ~17 MB) are NOT committed to git.
+The HearHome interface runs YAMNet in the browser using the TensorFlow.js model
+files committed under `frontend/public/models/yamnet/`. It does not need this
+backend cache and does not send microphone audio to the server.
 
-On first `run.py` start (or first test run), the sound service loads
-YAMNet from https://tfhub.dev/google/yamnet/1 and caches it in
-`tfhub_cache/` in this directory (requires network access once).
+This folder supports the optional `POST /api/audio/classify` diagnostic route.
+If that route is used, the backend downloads the TensorFlow SavedModel from
+TensorFlow Hub the first time and caches it under `tfhub_cache/`.
 
-The official class map (`yamnet_class_map.csv`, 521 classes) IS committed
-so label mapping works offline.
+The included `yamnet_class_map.csv` maps YAMNet's 521 output classes to their
+official labels. The diagnostic route also needs the backend model weights.
 
-To pre-download manually:
-    cd backend && source .venv/bin/activate
-    python -c "import os; os.environ['TFHUB_CACHE_DIR']=os.path.abspath('ml_models/sound/tfhub_cache'); import tensorflow_hub as hub; hub.load('https://tfhub.dev/google/yamnet/1')"
+To use the optional diagnostic route, pre-download the cache after installing
+backend dependencies:
+
+```bash
+cd backend
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
+python -c "import os; os.environ['TFHUB_CACHE_DIR']=os.path.abspath('ml_models/sound/tfhub_cache'); import tensorflow_hub as hub; hub.load('https://tfhub.dev/google/yamnet/1')"
+```
+
+If this optional backend model cannot be downloaded, the diagnostic route is
+unavailable. The HearHome interface continues to use its browser model.

@@ -24,9 +24,10 @@ Deferred by design: all AI features, accounts, remote DB wiring.
 ## Phase 2 — HearHome + SignBridge revision (complete)
 
 **Delivered:**
-- Backend YAMNet service (TensorFlow Hub, model cached in
-  `ml_models/sound/`, loaded once per process) with label→category
-  mapping for 15 categories, honest 503s and decode validation.
+- Browser-side TensorFlow.js YAMNet with static model files cached in browser
+  storage, label→category mapping for 15 categories and local audio handling.
+- Optional backend YAMNet service remains for diagnostic uploads; it is not
+  required by HearHome and is not warmed by dashboard or capabilities calls.
 - `POST /api/audio/classify` with WAV + WebM/opus decoding.
 - Frontend pipeline: 1 s MediaRecorder chunks → classification →
   confidence filter (0.20) → 2-chunk confirmation (0.35 moving average)
@@ -116,9 +117,8 @@ are not used. See `docs/signbridge.md`.
 
 ## Phase 6 — Integration & deployment
 
-1. Supabase wiring (accounts optional): apply migrations, RLS, activity sync.
-2. Vercel (frontend) + Render (backend) deployment, env management, CORS for
-   production origins.
+1. Vercel Services deployment (Vite frontend + Flask API), server-side
+   environment variables and same-domain `/api` routing.
 3. Accessibility audit round (screen reader, keyboard-only, contrast re-check
    in high contrast mode), PWA manifest + wake lock for background listening.
 4. Performance pass on dashboard and captions rendering.

@@ -108,9 +108,9 @@
       "fullscreenAlert": "全屏提醒",
       "showScores": "显示模型分数",
       "hideScores": "隐藏模型分数",
-      "modelUnavailable": "无法连接声音识别服务。请检查网络连接后重试。",
+      "modelUnavailable": "声音模型无法加载。请检查网络连接后重试。",
       "interrupted": "监听已中断。请按“开始聆听”继续。",
-      "privacyNote": "您的麦克风音频会发送到 intheloop. 服务进行声音识别，绝不会被录制或存储。您可随时停止聆听。",
+      "privacyNote": "HearHome 会在此设备上分析麦克风音频。音频不会上传或存储。您可以随时停止聆听。",
       "groups": {
         "door": "门与访客",
         "ringingAndAlarms": "铃声与警报",

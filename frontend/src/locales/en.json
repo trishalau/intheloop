@@ -108,9 +108,9 @@
       "fullscreenAlert": "Full-screen alert",
       "showScores": "Show model scores",
       "hideScores": "Hide model scores",
-      "modelUnavailable": "The sound recognition service could not be reached. Please check your connection and try again.",
+      "modelUnavailable": "The sound model could not load. Check your internet connection and try again.",
       "interrupted": "Monitoring was interrupted. Press Start Listening to resume.",
-      "privacyNote": "Your microphone audio is sent to the intheloop. service to recognise sounds, and is never recorded or stored. Stop listening at any time.",
+      "privacyNote": "HearHome analyses microphone audio on this device. Audio is not uploaded or stored. Stop listening at any time.",
       "groups": {
         "door": "Door and visitors",
         "ringingAndAlarms": "Ringing and alarms",

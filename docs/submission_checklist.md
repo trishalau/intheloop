@@ -9,7 +9,7 @@ Deadline: **8 December 2026, 12 PM MYT.**
 | 1 | GitHub repository URL | ✅ | https://github.com/trishalau/intheloop — public |
 | 2 | Genuine commits 1–7 Dec 2026 | ✅ | 36 commits, all authentic development history (no backdating) |
 | 3 | Working product (40% of judging) | ✅ | All 7 modules + assistant implemented; 91 backend + 80 frontend tests; live AI endpoints verified |
-| 4 | Live product URL | ⬜ | Manual: follow docs/deployment.md (Render + Vercel, ~30 min) |
+| 4 | Live product URL | ⬜ | Manual: deploy the Vercel Services project and verify docs/deployment.md |
 | 5 | Two-minute demo video | ⬜ | Script below — record after deployment |
 | 6 | One-line target user statement | ✅ | "Built for my deaf mother, who communicates using American Sign Language, to help her access everyday sounds, conversations and communication more independently." — **confirm her comfort with this wording** |
 | 7 | Proof of real-user usage | ⬜ | Screenshot/photo/video of the user completing a task from docs/user_testing.md, with consent |
@@ -40,9 +40,9 @@ conversations are fine if labelled.
 
 ## Manual actions remaining (owner: trisha)
 
-1. Deploy: create Render service (paste `GEMINI_API_KEY`,
-   `FRONTEND_URL`) + Vercel project (`VITE_API_BASE_URL`). Then verify
-   via the checklist in docs/deployment.md §Post-deployment.
+1. Deploy the Vercel Services project with `GEMINI_API_KEY` configured for
+   Preview and Production. Then verify `/api/health` and HearHome using
+   docs/deployment.md.
 2. Confirm the target-user statement wording with the family member.
 3. Run the user-testing session (docs/user_testing.md — 8 tasks).
 4. Record the demo video against the live deployed URL.

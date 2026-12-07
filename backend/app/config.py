@@ -28,10 +28,6 @@ class BaseConfig:
     GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
     GEMINI_TIMEOUT_SECONDS = float(os.environ.get("GEMINI_TIMEOUT_SECONDS", "15"))
 
-    # Supabase / database
-    SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
-    SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
-
     # Uploads
     MAX_CONTENT_LENGTH = 25 * 1024 * 1024  # 25 MB request cap
 

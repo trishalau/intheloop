@@ -54,21 +54,12 @@ def capabilities():
 
     sound_service = get_sound_service()
     sound_status = sound_service.status()
-    # Defer TensorFlow/YAMNet startup until HearHome is requested. Loading
-    # it during app creation can prevent Render's 5-second health check from
-    # reaching an otherwise healthy API process.
-    if (
-        not current_app.config["TESTING"]
-        and not sound_status["available"]
-        and not sound_status["loading"]
-        and not sound_status["error"]
-    ):
-        sound_service.start_background_load()
-        sound_status = sound_service.status()
+    # HearHome now runs YAMNet in the browser. Keep the legacy API classifier
+    # available for diagnostics, but never start its TensorFlow runtime merely
+    # because a page asks for capabilities.
     features = {
-        # Phase 2: HearHome sound classification. True only once the model
-        # has actually finished loading (a lazy-load 'false' would wrongly
-        # tell clients the feature doesn't exist).
+        # Legacy backend diagnostic route only. HearHome's main UI runs its
+        # model locally and does not depend on this backend capability.
         "audio_classify": sound_status["available"],
         # Everything below is honestly false until its phase lands.
         "speech_transcribe": False,  # Phase 3 (Whisper)

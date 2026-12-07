@@ -1,0 +1,11 @@
+# Optional dependencies for POST /api/audio/classify in local diagnostics.
+# Not installed on Vercel; HearHome classifies audio in the browser.
+-r requirements.txt
+tensorflow-cpu==2.22.0; platform_system == "Linux"
+tensorflow==2.22.0; platform_system != "Linux"
+tensorflow-hub==0.16.1
+setuptools<81
+numpy<2.2
+av==19.0.2
+librosa==0.11.0
+soundfile>=0.13
