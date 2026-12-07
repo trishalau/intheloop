@@ -6,6 +6,12 @@ InTheLoop is an accessibility companion for Deaf and hard-of-hearing people. It 
 
 > Built for the ILMUcode: Jom Bina 2026 hackathon.
 
+## Try InTheLoop
+
+Open the live app at **[intheloop-tl.vercel.app](https://intheloop-tl.vercel.app)**. Visitors do not need to install anything or enter an API key. The React app and Flask API are hosted together on Vercel; Gemini features use the project's server-side key. All visitors share that key's usage quota, so AI features may be limited if the provider's quota or rate limit is reached.
+
+HearHome's sound model runs in the browser. The first time someone uses it, their browser downloads about 15 MB of model files and caches them for later visits. Microphone and camera features ask for permission when the visitor starts them.
+
 ## Problem statement and inspiration
 
 Deaf and hard-of-hearing people can miss everyday information that is often delivered only through sound: a knock at the door, a family conversation, a voice message or a queue number called in a busy room. In Malaysia, conversations may also switch between English, Malay, Mandarin and Cantonese, making communication tools that handle only one language less useful.
@@ -61,7 +67,7 @@ pip install -r requirements.txt
 cp .env.example .env            # Windows PowerShell: Copy-Item .env.example .env
 ```
 
-Gemini-powered features need a key. In `backend/.env`, set:
+For local development, Gemini-powered features need a key. In `backend/.env`, set:
 
 ```dotenv
 GEMINI_API_KEY=your_key_here
@@ -82,6 +88,8 @@ python run.py
 ```
 
 Open **http://localhost:5173**. The frontend uses `http://localhost:8000` for the backend by default.
+
+The hosted app already has its Gemini key configured on the backend. Do not put a private API key in the frontend or share it in the repository. Visitors to the hosted app do not need their own key; their AI requests use the project's shared quota.
 
 ## Models and first-run downloads
 
