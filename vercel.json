@@ -11,6 +11,17 @@
   },
   "rewrites": [
     { "source": "/api/(.*)", "destination": { "service": "api" } },
+    { "source": "/tools(.*)", "destination": { "service": "web", "path": "/index.html" } },
+    { "source": "/activity(.*)", "destination": { "service": "web", "path": "/index.html" } },
+    { "source": "/settings(.*)", "destination": { "service": "web", "path": "/index.html" } },
+    { "source": "/assistant(.*)", "destination": { "service": "web", "path": "/index.html" } },
+    { "source": "/hear-home(.*)", "destination": { "service": "web", "path": "/index.html" } },
+    { "source": "/talk-together(.*)", "destination": { "service": "web", "path": "/index.html" } },
+    { "source": "/sign-bridge(.*)", "destination": { "service": "web", "path": "/index.html" } },
+    { "source": "/speak-for-me(.*)", "destination": { "service": "web", "path": "/index.html" } },
+    { "source": "/voice-bridge(.*)", "destination": { "service": "web", "path": "/index.html" } },
+    { "source": "/clear-visit(.*)", "destination": { "service": "web", "path": "/index.html" } },
+    { "source": "/queue-sense(.*)", "destination": { "service": "web", "path": "/index.html" } },
     { "source": "/(.*)", "destination": { "service": "web" } }
   ]
 }
