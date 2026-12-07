@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Activity, ChevronLeft, Home, Settings, SlidersHorizontal, Sparkles, Wrench } from 'lucide-react'
+import { Activity, ChevronLeft, Home, Settings, Sparkles, Wrench } from 'lucide-react'
 import { useI18n } from '@/contexts/I18nContext'
 import { EVERYDAY_MODULES, FLAGSHIP_MODULES } from '@/config/modules'
-import { Wordmark, LogoMark } from '@/components/shared/Logo'
+import { Wordmark } from '@/components/shared/Logo'
 import { Select } from '@/components/ui/Select'
 import { INTERFACE_LANGUAGES, SPEECH_RECOGNITION_LANGUAGES, type LanguageCode } from '@/config/app'
 import { useSettings } from '@/contexts/SettingsContext'
@@ -120,7 +120,6 @@ function Header() {
   const { t } = useI18n()
   const location = useLocation()
   const [collapsed, setCollapsed] = useState(false)
-  const [mobileOpen, setMobileOpen] = useState(false)
 
   const pageTitle = (() => {
     if (location.pathname === '/') return t('nav.home')
@@ -133,29 +132,12 @@ function Header() {
     return mod?.name ?? 'intheloop.'
   })()
 
-  // Close mobile sidebar on navigation
-  useEffect(() => {
-    setMobileOpen(false)
-  }, [location.pathname])
-
   return (
     <header className="sticky top-0 z-30 border-b border-ink/10 bg-white/90 backdrop-blur">
       <div className="flex items-center gap-3 px-4 lg:px-6 h-16">
-        {/* Mobile menu button */}
-        <button
-          type="button"
-          className="lg:hidden grid place-items-center w-11 h-11 rounded-xl hover:bg-surface transition-colors"
-          aria-expanded={mobileOpen}
-          aria-controls="mobile-sidebar"
-          aria-label="Open menu"
-          onClick={() => setMobileOpen(true)}
-        >
-          <SlidersHorizontal size={22} aria-hidden="true" />
-        </button>
-
         {/* Mobile logo */}
-        <NavLink to="/" className="lg:hidden flex items-center gap-2" aria-label="intheloop. home">
-          <LogoMark size={28} />
+        <NavLink to="/" className="lg:hidden shrink-0" aria-label="intheloop. home">
+          <Wordmark size={28} />
         </NavLink>
 
         <h1 className="hidden sm:block text-lg font-bold text-ink flex-1 min-w-0 truncate">{pageTitle}</h1>
@@ -175,41 +157,6 @@ function Header() {
           </span>
         </div>
       </div>
-
-      {/* Mobile sidebar drawer */}
-      {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label="Menu">
-          <button
-            type="button"
-            aria-label={t('common.close')}
-            className="absolute inset-0 bg-ink/30 backdrop-blur-sm"
-            onClick={() => setMobileOpen(false)}
-          />
-          <div id="mobile-sidebar" className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-white shadow-xl flex flex-col overflow-y-auto">
-            <div className="flex items-center justify-between px-4 py-4 border-b border-ink/10">
-              <Wordmark size={26} />
-              <button
-                type="button"
-                onClick={() => setMobileOpen(false)}
-                aria-label={t('common.close')}
-                className="grid place-items-center w-11 h-11 rounded-xl hover:bg-surface"
-              >
-                <ChevronLeft size={22} aria-hidden="true" />
-              </button>
-            </div>
-            <div className="p-3 flex flex-col gap-1">
-              <SidebarLink to="/" icon={<Home size={20} aria-hidden="true" />} label={t('nav.home')} />
-              <ModuleLinks />
-              <SidebarLink to="/assistant" icon={<Sparkles size={20} aria-hidden="true" />} label={t('nav.assistant')} />
-              <SidebarLink to="/activity" icon={<Activity size={20} aria-hidden="true" />} label={t('nav.activity')} />
-              <SidebarLink to="/settings" icon={<Settings size={20} aria-hidden="true" />} label={t('nav.settings')} />
-              <div className="p-3">
-                <LanguageSelect id="mobile-language" />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Collapse state also affects desktop sidebar below via context */}
       <button
