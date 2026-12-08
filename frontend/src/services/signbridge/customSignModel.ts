@@ -5,7 +5,6 @@ const SAMPLE_FRAMES = 18
 const LEGACY_FEATURE_COUNT = 66
 const HAND_FEATURE_COUNT = 67
 const FEATURE_COUNT = HAND_FEATURE_COUNT * 2 + 3
-const MIN_SIGN_CONFIDENCE = 0.6
 
 export type GestureSequence = number[][]
 export type CustomSignHandMode = 'one' | 'both'
@@ -75,11 +74,12 @@ export function sequenceFromFrames(frames: Frame[], handSide: SignHandSide = 'bo
   const detectedHands = frames.map(readHands)
   const leftFrames = detectedHands.filter(({ left }) => left !== null).length
   const rightFrames = detectedHands.filter(({ right }) => right !== null).length
-  const selectedHand: 'left' | 'right' = handSide === 'left'
-    ? leftFrames >= rightFrames ? 'left' : 'right'
-    : handSide === 'right'
-      ? rightFrames >= leftFrames ? 'right' : 'left'
-      : leftFrames >= rightFrames ? 'left' : 'right'
+  // Prefer the requested side when the tracker sees it, but fall back to the
+  // detected hand when camera mirroring or handedness labels are reversed.
+  const requestedFrames = handSide === 'left' ? leftFrames : handSide === 'right' ? rightFrames : 0
+  const selectedHand: 'left' | 'right' = handSide !== 'both' && requestedFrames >= 6
+    ? handSide
+    : leftFrames >= rightFrames ? 'left' : 'right'
   const observations = detectedHands.filter(({ left, right }) =>
     handSide === 'both' ? left !== null && right !== null : selectedHand === 'left' ? left !== null : right !== null,
   )
@@ -195,15 +195,6 @@ function dtwDistance(left: GestureSequence, right: GestureSequence): number {
   return (costs[rows - 1]?.[columns - 1] ?? Infinity) / (left.length + right.length)
 }
 
-function median(values: number[]): number {
-  if (values.length === 0) return Infinity
-  const ordered = [...values].sort((left, right) => left - right)
-  const middle = Math.floor(ordered.length / 2)
-  return ordered.length % 2 === 1
-    ? ordered[middle] ?? Infinity
-    : ((ordered[middle - 1] ?? Infinity) + (ordered[middle] ?? Infinity)) / 2
-}
-
 /** Check whether the recorded examples are close enough to learn as one sign. */
 export function reviewCustomSignSamples(samples: GestureSequence[], sampleHandSides?: SignHandSide[]): CustomSignSampleReview {
   if (samples.length < 2) return { consistent: false, mostDifferentSample: 0, maximumDistance: Infinity }
@@ -230,31 +221,44 @@ export function matchCustomSign(sequence: GestureSequence, signs: CustomSign[], 
   if (signs.length === 0) return null
   const ranked = signs.map((sign) => ({
     sign,
-    // Use the typical sample distance instead of the closest sample. A single
-    // accidental or unusually similar recording should not dominate a sign.
-    distance: median(sign.samples.map((sample, sampleIndex) => {
+    // Match against the closest saved example. Averaging samples made a good
+    // example less useful when another sample varied, especially for moving signs.
+    distance: Math.min(...sign.samples.map((sample) => {
       const sampleWidth = sample[0]?.length
-      if (sampleWidth === LEGACY_FEATURE_COUNT) return Infinity
+      // Keep signs saved by the earlier single-hand model usable. Those samples
+      // contain 66 features; the current tracker adds hand-presence features and
+      // a second hand slot, so compare the matching first-hand projection.
+      if (sampleWidth === LEGACY_FEATURE_COUNT) {
+        if (handSide !== 'left' && handSide !== 'right') return Infinity
+        const normal = sequence.map((row) => row.slice(0, LEGACY_FEATURE_COUNT))
+        const mirrored = normalizeOneHandedness(sequence, 'left').map((row) => row.slice(0, LEGACY_FEATURE_COUNT))
+        return Math.min(dtwDistance(normal, sample), dtwDistance(mirrored, sample))
+      }
+      if (sampleWidth !== FEATURE_COUNT) return Infinity
       if (sign.handMode === 'one') {
-        if ((handSide !== 'left' && handSide !== 'right') || !sign.sampleHandSides?.includes('left') || !sign.sampleHandSides.includes('right')) return Infinity
-        const sampleSide = sign.sampleHandSides[sampleIndex]
-        if (sampleSide !== 'left' && sampleSide !== 'right') return Infinity
-        return dtwDistance(
-          normalizeOneHandedness(sequence, handSide),
-          normalizeOneHandedness(sample, sampleSide),
+        if (handSide !== 'left' && handSide !== 'right') return Infinity
+        // Camera mirroring and handedness labels can vary between recording
+        // and live use. Compare both orientations so either hand can match.
+        const queryMirrored = normalizeOneHandedness(sequence, 'left')
+        const sampleMirrored = normalizeOneHandedness(sample, 'left')
+        return Math.min(
+          dtwDistance(sequence, sample),
+          dtwDistance(sequence, sampleMirrored),
+          dtwDistance(queryMirrored, sample),
+          dtwDistance(queryMirrored, sampleMirrored),
         )
-      } else if (sign.handMode === 'both' && handSide !== 'both') return Infinity
-      else if (sign.handMode === undefined) return Infinity
+      }
+      if (sign.handMode === 'both' && handSide !== 'both') return Infinity
+      if (sign.handMode === undefined) return Infinity
       return dtwDistance(sequence, sample)
     })),
   })).sort((a, b) => a.distance - b.distance)
   const best = ranked[0]
   const next = ranked[1]
-  const confidence = best
-    ? Math.max(0.5, Math.min(0.99, 1 - best.distance / 0.56))
-    : 0
   // A wide threshold makes unrelated hand poses match whichever sign happens
   // to be closest (often a waving "Hi"). Prefer a miss over a confident lie.
-  if (!best || best.distance > 0.28 || confidence < MIN_SIGN_CONFIDENCE || (next && next.distance - best.distance < 0.07)) return null
-  return { ...best, confidence }
+  // LocalAslSession requires the same result in consecutive windows. Keep only
+  // a tiny margin here so similar signs can still be recognized consistently.
+  if (!best || best.distance > 0.28 || (next && next.distance - best.distance < 0.005)) return null
+  return { ...best, confidence: Math.max(0.5, Math.min(0.99, 1 - best.distance / 0.56)) }
 }

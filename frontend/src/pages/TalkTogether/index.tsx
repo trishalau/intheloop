@@ -54,7 +54,7 @@ interface AskAnswer {
 }
 
 type AskIntent = 'missed' | 'decided' | 'questions_for_user' | 'dates' | 'everything'
-const AI_REQUEST_TIMEOUT_MS = 40_000
+const AI_REQUEST_TIMEOUT_MS = 35_000
 
 const CATCH_UP_RANGES = [
   { key: '1', minutes: 1 },
@@ -133,6 +133,9 @@ export default function TalkTogether() {
   const endConversation = () => {
     speech.stop()
     setPhase('ended')
+    // Keep the transcript on screen immediately; prepare its final summary
+    // through a separate request in the background.
+    void fetchSummary(null)
     activityService.record({
       moduleId: 'talk-together',
       activityType: 'conversation-session',
@@ -600,6 +603,7 @@ export default function TalkTogether() {
           </CardContent>
         </Card>
 
+        {summaryLoading && <p className="text-sm text-ink-soft" aria-live="polite">{t('modules.talk-together.summaryGenerating')}</p>}
         {summary && <SummaryPanel summary={summary} labels={summaryLabels(t)} />}
         {summaryError && <Alert tone="error">{summaryError}</Alert>}
       </div>

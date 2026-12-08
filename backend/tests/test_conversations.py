@@ -194,8 +194,8 @@ class TestGeminiModelFallback:
         from app.routes.conversations import FAST_TEXT_MODEL_CHAIN, FAST_TEXT_REQUEST_TIMEOUT_SECONDS
 
         assert FAST_TEXT_MODEL_CHAIN == [
-            "gemini-3.5-flash-lite",
             "gemini-3.1-flash-lite",
+            "gemini-3.5-flash-lite",
             "gemini-3.8-flash",
         ]
         assert FAST_TEXT_REQUEST_TIMEOUT_SECONDS == 10
@@ -251,7 +251,7 @@ class TestGeminiModelFallback:
         with pytest.raises(RuntimeError):
             self._service().generate("hello")
 
-    def test_chain_includes_configured_model_first(self):
+    def test_chain_prefers_fast_models_then_keeps_configured_fallback(self):
         chain = self._service()._model_chain()
-        assert chain[0] == "gemini-3.8-flash"
-        assert "gemini-3.5-flash-lite" in chain
+        assert chain[:2] == ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]
+        assert chain[-1] == "gemini-3.8-flash"

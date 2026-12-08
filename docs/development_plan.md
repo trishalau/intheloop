@@ -86,12 +86,11 @@ Whisper fallback (Phase 5).
 
 ## Phase 4 — SignBridge (current implementation)
 
-Live recognition offers user-recorded personal sign templates stored in the
-browser. Record & Translate samples
-video in the browser and sends downscaled frames to Gemini. Live recognition
-does not use Gemini; recorded recognition requires `GEMINI_API_KEY`.
-Continuous ASL translation is not implemented. Sign-Speak and Sensifai keys
-are not used. See `docs/signbridge.md`.
+SignBridge now defaults to on-device MediaPipe Quick Gestures. Seven built-in
+gestures map to locally configurable phrases, with confidence filtering,
+stability confirmation and a review step before adding text. Optional My Signs
+continues to match personal examples locally. This is a gesture-shortcut
+communication aid, not unrestricted ASL translation. See `docs/signbridge.md`.
 
 ### Original provider plan (historical; superseded)
 
@@ -104,6 +103,9 @@ are not used. See `docs/signbridge.md`.
    licensing blockers are resolved (see asl_provider_research.md).
 5. Offline dictionary fallback (HuggingFace kaggle-asl-signs TFLite) if
    the API path fails.
+
+The older provider and recorded-ASL plan below is historical and is not part of
+the current SignBridge workflow.
 
 ## Phase 5 — VoiceBridge + ClearVisit + QueueSense
 

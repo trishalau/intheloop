@@ -12,8 +12,9 @@ import { TextArea } from '@/components/ui/Input'
 import { EmptyState, Alert } from '@/components/ui/Feedback'
 import { CopyButton } from '@/components/shared/CopyButton'
 import { cn, copyToClipboard } from '@/utils/helpers'
+import type { LanguageCode } from '@/types'
 
-const MAX_SIZE_BYTES = 20 * 1024 * 1024
+const MAX_SIZE_BYTES = 4 * 1024 * 1024
 const ACCEPTED_TYPES = ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/ogg', 'audio/webm', 'audio/aac', 'audio/opus', 'video/webm']
 const ACCEPTED_EXTENSIONS = ['.mp3', '.wav', '.m4a', '.ogg', '.opus', '.webm', '.aac', '.mp4']
 
@@ -52,7 +53,7 @@ function formatBytes(bytes: number): string {
 const LANGUAGE_LABELS: Record<string, string> = { en: 'English', ms: 'Bahasa Melayu', zh: 'Mandarin' }
 
 export default function VoiceBridge() {
-  const { t } = useI18n()
+  const { t, setLanguage } = useI18n()
   const { settings } = useSettings()
   const mod = getModule('voice-bridge')
   const { record } = useActivity()
@@ -62,6 +63,7 @@ export default function VoiceBridge() {
   const [error, setError] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const [processing, setProcessing] = useState(false)
+  const [analysing, setAnalysing] = useState(false)
   const [result, setResult] = useState<ProcessResult | null>(null)
   const [replyDraft, setReplyDraft] = useState('')
   const [translation, setTranslation] = useState<{ language: string; text: string } | null>(null)
@@ -100,13 +102,35 @@ export default function VoiceBridge() {
     if (dropped) acceptFile(dropped)
   }
 
+  const analyseTranscript = async (transcript: string) => {
+    if (!transcript.trim()) return
+    setAnalysing(true)
+    try {
+      const res = await api.post<{ analysis: AnalysisResult }>('/api/voice-messages/analyse', {
+        transcript,
+        outputLanguage: settings.language,
+      }, undefined, 35_000)
+      setResult((current) => current?.transcript === transcript
+        ? { ...current, analysis: res.analysis, analysisError: null }
+        : current)
+    } catch {
+      setResult((current) => current?.transcript === transcript
+        ? { ...current, analysisError: 'analysis-failed' }
+        : current)
+    } finally {
+      setAnalysing(false)
+    }
+  }
+
   const processMessage = async () => {
     if (!file) return
     setProcessing(true)
     setError(null)
     setResult(null)
     try {
-      const processed = await api.uploadFile<ProcessResult>('/api/voice-messages/process', file, undefined, file.name, 180_000)
+      const processed = await api.uploadFile<ProcessResult>(
+        '/api/voice-messages/process', file, undefined, file.name, 42_000, { analyse: 'false' },
+      )
       setResult(processed)
       if (processed.transcript) {
         record({
@@ -116,9 +140,12 @@ export default function VoiceBridge() {
           description: `${LANGUAGE_LABELS[processed.language] ?? processed.language}: ${processed.transcript.slice(0, 80)}${processed.transcript.length > 80 ? '…' : ''}`,
         })
       }
+      void analyseTranscript(processed.transcript)
     } catch (err) {
-      const status = (err as { status?: number }).status
-      setError(status === 503 ? t('modules.talk-together.aiUnavailable') : t('modules.voice-bridge.processFailed'))
+      const failure = err as { status?: number; message?: string }
+      if (failure.status === 503) setError(t('modules.talk-together.aiUnavailable'))
+      else if (failure.status === 413) setError(t('modules.voice-bridge.invalidSize'))
+      else setError(failure.message || t('modules.voice-bridge.processFailed'))
     } finally {
       setProcessing(false)
     }
@@ -135,8 +162,11 @@ export default function VoiceBridge() {
       .catch(() => undefined)
   }
 
-  const translate = async (language: string) => {
+  const translate = async (language: LanguageCode) => {
     if (!result?.transcript) return
+    // The chosen translation language is also the app's display language.
+    // I18nProvider applies it across every page, including ClearVisit.
+    setLanguage(language)
     setTranslating(true)
     try {
       const res = await api.post<{ translations: string[] }>('/api/translate', {
@@ -236,10 +266,12 @@ export default function VoiceBridge() {
         </CardContent>
       </Card>
 
-      {processing && (
+      {(processing || analysing) && (
         <Card>
           <CardContent>
-            <p className="text-ink-soft" aria-live="polite">{t('modules.voice-bridge.processingHint')}</p>
+            <p className="text-ink-soft" aria-live="polite">
+              {analysing && !processing ? t('modules.voice-bridge.analysisLoading') : t('modules.voice-bridge.processingHint')}
+            </p>
           </CardContent>
         </Card>
       )}

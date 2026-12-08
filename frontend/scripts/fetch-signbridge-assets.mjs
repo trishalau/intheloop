@@ -22,11 +22,11 @@ const taskPath = join(vendor, 'mediapipe', 'models', 'hand_landmarker.task')
 await mkdir(dirname(taskPath), { recursive: true })
 await writeFile(taskPath, body)
 
-for (const file of ['vision_wasm_module_internal.js', 'vision_wasm_module_internal.wasm']) {
+for (const file of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) {
   const from = join(root, 'node_modules', '@mediapipe', 'tasks-vision', 'wasm', file)
   const to = join(vendor, 'mediapipe', 'wasm', file)
   await mkdir(dirname(to), { recursive: true })
   await copyFile(from, to)
 }
 
-console.log('Prepared the pinned MediaPipe hand model and local WASM runtime.')
+console.log('Prepared the pinned MediaPipe Hand Landmarker model and WASM runtime.')

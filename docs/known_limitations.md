@@ -3,7 +3,7 @@
 Honest, verified limitations of the current release.
 
 ## Recognition accuracy
-- All automated recognition (sound, speech, ASL fingerspelling, queue
+- All automated recognition (sound, speech, camera gestures, queue
   announcements) can make mistakes. None of it replaces qualified
   human interpretation in high-stakes situations.
 - HearHome's YAMNet thresholds were tuned on synthetic test tones;
@@ -16,10 +16,12 @@ Honest, verified limitations of the current release.
   quiet messages may need re-recording.
 
 ## SignBridge
-- Recognises ASL **fingerspelling (A–Z)** and user-trained personal
-  signs on-device — not full conversational ASL translation.
-- J and Z require movement and may be missed.
-- Recognition quality depends on lighting and framing.
+- Quick Gestures recognizes only seven built-in gesture categories; it does
+  not translate ASL or arbitrary signed conversation.
+- A gesture must be visible, high-confidence and stable. Lighting and camera
+  framing affect recognition. Review every suggested phrase before using it.
+- My Signs recognizes only personal examples the user has recorded on this
+  device; its matching quality depends on consistent samples and framing.
 
 ## Browser support
 - Live speech recognition (Web Speech API): Chrome/Edge fully;

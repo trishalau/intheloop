@@ -235,7 +235,7 @@ export default function ClearVisit() {
         important_notes: importantNotes.trim() || undefined,
         questions: questions.map((q) => q.text),
         outputLanguage: settings.language,
-      }, undefined, 60_000)
+      }, undefined, 35_000)
       setSummary(result.summary)
       record({
         moduleId: 'clear-visit',
@@ -249,6 +249,13 @@ export default function ClearVisit() {
     } finally {
       setSummaryLoading(false)
     }
+  }
+
+  const endListening = () => {
+    speech.stop()
+    // The live transcript is already available locally. Start the optional
+    // appointment summary separately so it never delays or replaces captions.
+    if (speech.segments.some((segment) => segment.isFinal)) void generateSummary()
   }
 
   const exportNotes = () => {
@@ -555,7 +562,7 @@ export default function ClearVisit() {
                       <Pause size={18} aria-hidden="true" />
                       {t('modules.talk-together.pause')}
                     </Button>
-                    <Button variant="danger" onClick={speech.stop}>
+                    <Button variant="danger" onClick={endListening}>
                       <Square size={18} aria-hidden="true" />
                       {t('modules.talk-together.end')}
                     </Button>
@@ -568,6 +575,8 @@ export default function ClearVisit() {
                 )}
               </div>
               {!speech.supported && <p className="text-sm text-ink-soft mb-3">{t('modules.talk-together.recognitionUnsupported')}</p>}
+              {summaryLoading && <p className="mb-3 text-sm text-ink-soft" aria-live="polite">{t('modules.clear-visit.summaryGenerating')}</p>}
+              {summaryError && <div className="mb-3"><Alert tone="error">{summaryError}</Alert></div>}
               <div
                 ref={transcriptRef}
                 className="h-[40vh] overflow-y-auto flex flex-col gap-2 pr-2"

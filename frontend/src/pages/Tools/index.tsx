@@ -4,6 +4,7 @@ import { EVERYDAY_MODULES, FLAGSHIP_MODULES, type ModuleConfig } from '@/config/
 import { cn } from '@/utils/helpers'
 
 function ToolCard({ module }: { module: ModuleConfig }) {
+  const { t } = useI18n()
   return (
     <Link
       to={module.route}
@@ -13,10 +14,10 @@ function ToolCard({ module }: { module: ModuleConfig }) {
         <module.icon size={28} className="text-purple-deep" aria-hidden="true" />
       </span>
       <div>
-        <h3 className="text-xl font-bold text-ink">{module.name}</h3>
-        <p className="mt-1.5 text-ink-soft leading-relaxed">{module.description}</p>
+        <h3 className="text-xl font-bold text-ink">{t(`modules.${module.id}.name`)}</h3>
+        <p className="mt-1.5 text-ink-soft leading-relaxed">{t(`modules.${module.id}.description`)}</p>
       </div>
-      <p className="mt-auto text-sm text-ink-soft leading-relaxed">{module.heroDescription}</p>
+      <p className="mt-auto text-sm text-ink-soft leading-relaxed">{t(`modules.${module.id}.overview`)}</p>
     </Link>
   )
 }

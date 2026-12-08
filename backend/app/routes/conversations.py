@@ -22,7 +22,11 @@ from app.services.conversation_prompts import (
     validate_ask,
     validate_summary,
 )
-from app.services.gemini_service import get_gemini_service
+from app.services.gemini_service import (
+    FAST_TEXT_MODEL_CHAIN,
+    FAST_TEXT_REQUEST_TIMEOUT_SECONDS,
+    get_gemini_service,
+)
 from app.utils.responses import error, ok
 from app.utils.validators import get_json_body, require_str
 
@@ -34,12 +38,6 @@ MAX_SEGMENTS = 500
 MAX_SEGMENT_TEXT = 2_000
 MAX_QUESTION_CHARS = 500
 MAX_TRANSLATE_SEGMENTS = 50
-FAST_TEXT_MODEL_CHAIN = [
-    "gemini-3.5-flash-lite",
-    "gemini-3.1-flash-lite",
-    "gemini-3.8-flash",
-]
-FAST_TEXT_REQUEST_TIMEOUT_SECONDS = 10
 MAX_REWRITE_CHARS = 1_000
 OUTPUT_LANGUAGES = {"en", "ms", "zh"}
 LIVE_TRANSCRIPTION_MODEL = "models/gemini-3.5-transcribe-live"

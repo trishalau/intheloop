@@ -18,7 +18,9 @@ ALLOWED_AUDIO_MIMES = {
     "audio/webm",
     "audio/aac",
 }
-MAX_AUDIO_BYTES = 20 * 1024 * 1024  # 20 MB, matches frontend validation
+# Vercel's request body ceiling is 4.5 MB including multipart overhead.
+# Keep uploads under 4 MB so the function can return a useful validation error.
+MAX_AUDIO_BYTES = 4 * 1024 * 1024
 
 
 def get_json_body() -> dict:
@@ -62,7 +64,7 @@ def validate_audio_file(file) -> str:
         raise ValueError("Unsupported audio file type")
     # Content-Length can be absent for chunked uploads — check what we have.
     if file.content_length and file.content_length > MAX_AUDIO_BYTES:
-        raise ValueError("Audio file exceeds 20 MB")
+        raise ValueError("Audio file exceeds 4 MB")
     return filename
 
 

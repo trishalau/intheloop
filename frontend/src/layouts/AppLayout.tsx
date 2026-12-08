@@ -52,7 +52,7 @@ function ModuleLinks({ onNavigate }: { onNavigate?: () => void }) {
           key={mod.id}
           to={mod.route}
           icon={<mod.icon size={20} aria-hidden="true" />}
-          label={mod.name}
+          label={t(`modules.${mod.id}.name`)}
           onNavigate={onNavigate}
         />
       ))}
@@ -64,7 +64,7 @@ function ModuleLinks({ onNavigate }: { onNavigate?: () => void }) {
           key={mod.id}
           to={mod.route}
           icon={<mod.icon size={20} aria-hidden="true" />}
-          label={mod.name}
+          label={t(`modules.${mod.id}.name`)}
           onNavigate={onNavigate}
         />
       ))}
@@ -129,7 +129,7 @@ function Header() {
     const mod = [...FLAGSHIP_MODULES, ...EVERYDAY_MODULES].find((m) =>
       location.pathname.startsWith(m.route),
     )
-    return mod?.name ?? 'intheloop.'
+    return mod ? t(`modules.${mod.id}.name`) : 'intheloop.'
   })()
 
   return (

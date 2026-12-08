@@ -34,8 +34,16 @@ def _read_valid_audio():
     if not blob:
         return None, None, error("Empty audio file", 400)
     if len(blob) > MAX_AUDIO_BYTES:
-        return None, None, error("Audio file exceeds 20 MB", 413)
-    mime = file.mimetype if file.mimetype and "/" in file.mimetype else "audio/webm"
+        return None, None, error("Audio file exceeds 4 MB. Choose a shorter or smaller recording.", 413)
+    # Browsers sometimes label M4A as audio/x-m4a or audio/quicktime;
+    # Gemini expects the standardized MIME type for its audio container.
+    extension = (file.filename or "").rsplit(".", 1)[-1].lower()
+    mime_by_extension = {
+        "m4a": "audio/mp4", "mp4": "audio/mp4", "mp3": "audio/mpeg",
+        "wav": "audio/wav", "ogg": "audio/ogg", "opus": "audio/ogg",
+        "webm": "audio/webm", "aac": "audio/aac",
+    }
+    mime = mime_by_extension.get(extension) or (file.mimetype if file.mimetype and "/" in file.mimetype else "audio/webm")
     return blob, mime, None
 
 
@@ -68,6 +76,30 @@ def transcribe():
     if not result["transcript"]:
         return ok({"transcript": "", "language": result["language"], "noSpeech": True})
     return ok(result)
+
+
+@voice_bp.post("/voice-messages/analyse")
+def analyse():
+    """Generate optional voice-message notes separately from transcription."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return error("A transcript is required.", 400)
+    transcript = data.get("transcript")
+    if not isinstance(transcript, str) or not transcript.strip():
+        return error("A transcript is required.", 400)
+    if len(transcript) > 8000:
+        return error("Transcript is too long to analyse.", 400)
+    output_language = data.get("outputLanguage", "en")
+    if output_language not in ("en", "ms", "zh"):
+        output_language = "en"
+    if not get_gemini_service().configured:
+        return error("AI analysis is not configured.", 503, code="AI_UNAVAILABLE")
+    try:
+        result = voice_service.analyse_voice_message(transcript, output_language)
+    except RuntimeError as exc:
+        logger.warning("voice analysis failed: %s", exc)
+        return error("Could not generate notes for this transcript.", 502, code="AI_REQUEST_FAILED")
+    return ok({"analysis": result})
 
 
 @voice_bp.post("/voice-messages/process")

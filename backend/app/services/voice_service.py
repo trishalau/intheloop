@@ -11,7 +11,11 @@ import logging
 import requests
 
 from app.services.conversation_prompts import GROUND_RULES, parse_json_response
-from app.services.gemini_service import get_gemini_service
+from app.services.gemini_service import (
+    FAST_TEXT_MODEL_CHAIN,
+    FAST_TEXT_REQUEST_TIMEOUT_SECONDS,
+    get_gemini_service,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +23,8 @@ logger = logging.getLogger(__name__)
 LANGUAGE_NAMES = {"en": "English", "ms": "Bahasa Melayu", "zh": "Mandarin Chinese"}
 
 # Caps mirroring the route validation.
-MAX_AUDIO_BYTES = 20 * 1024 * 1024
+MAX_AUDIO_BYTES = 4 * 1024 * 1024
+TRANSCRIBE_TIMEOUT_SECONDS = 18
 
 TRANSCRIBE_PROMPT = """Transcribe the attached audio recording.
 - Transcribe EXACTLY what is spoken; do not add, summarise or translate.
@@ -106,7 +111,12 @@ def analyse_voice_message(transcript: str, output_language: str = "en") -> dict:
         f"Respond in language '{output_language}'.\n\n"
         f"TRANSCRIPT:\n{transcript[:8000]}"
     )
-    raw = gemini.generate(prompt, system_prompt=ANALYSIS_PROMPT)
+    raw = gemini.generate(
+        prompt,
+        system_prompt=ANALYSIS_PROMPT,
+        models=FAST_TEXT_MODEL_CHAIN,
+        timeout_seconds=FAST_TEXT_REQUEST_TIMEOUT_SECONDS,
+    )
     parsed = parse_json_response(raw)
     if parsed is None:
         raise RuntimeError("invalid-response")
@@ -155,13 +165,15 @@ def _generate(gemini, body: dict) -> str:
     import requests
 
     last_error = None
-    for model in gemini._model_chain():
+    for model in FAST_TEXT_MODEL_CHAIN:
         try:
             response = requests.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                 params={"key": gemini.api_key},
                 json=body,
-                timeout=gemini.timeout_seconds + 30,  # audio is slower than text prompts
+                # Bound each model attempt so fallback can finish within
+                # Vercel's 45-second API function ceiling.
+                timeout=TRANSCRIBE_TIMEOUT_SECONDS,
             )
             if response.status_code in (404, 429, 503):
                 logger.warning("gemini model %s returned %s for audio", model, response.status_code)

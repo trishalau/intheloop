@@ -24,9 +24,10 @@ Deadline: **8 December 2026, 12 PM MYT.**
 - **0:40–1:05 — TalkTogether.** Have someone speak a short conversation
   with a plan and a question; show live captions, then press Catch Me Up
   and show the grounded summary (proposal correctly NOT a decision).
-- **1:05–1:25 — SignBridge.** Fingerspell a short word (e.g. H-I) on
-  camera; show letters building the message; speak it aloud. Mention
-  it's on-device A–Z fingerspelling (honest framing).
+- **1:05–1:25 — SignBridge.** Turn on the camera and hold a supported
+  gesture (for example, thumbs up). Review its configured phrase, add it to
+  the message, then show the edit/copy/speak controls. Explain that these
+  are gesture shortcuts, not sign-language translation.
 - **1:25–1:45 — Support features.** Quick cuts: SpeakForMe full-screen
   card; VoiceBridge upload → transcript; QueueSense number match alert;
   Loop Assistant answering "What sounds were detected today?"
@@ -35,7 +36,7 @@ Deadline: **8 December 2026, 12 PM MYT.**
   **"intheloop. — Everyone deserves to be in the loop."**
 
 **Rules for the recording:** only demo verified features; never
-simulate ASL translation or fabricate activity; controlled
+claim gesture shortcuts translate ASL or fabricate activity; controlled
 conversations are fine if labelled.
 
 ## Manual actions remaining (owner: trisha)
@@ -56,7 +57,7 @@ conversations are fine if labelled.
 - **Real-world usefulness (30%):** driven by a real deaf ASL user's
   daily barriers; user testing validates it.
 - **Creativity (20%):** Catch Me Up grounded summaries, deterministic
-  multilingual queue matching, on-device ASL fingerspelling with
+  multilingual queue matching, on-device configurable gesture shortcuts with
   personal sign training, honest-unavailable AI states.
 - **Demo (10%):** script above; practice the HearHome and Catch Me Up
   beats — they are the strongest live moments.

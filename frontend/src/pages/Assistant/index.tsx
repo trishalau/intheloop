@@ -64,7 +64,9 @@ export default function Assistant() {
       setTurns((prev) => [...prev, { role: 'assistant', content: result.answer, timestamp: new Date().toISOString() }])
     } catch (err) {
       const status = (err as { status?: number }).status
-      setError(status === 503 ? t('modules.assistant.unavailable') : t('modules.assistant.failed'))
+      if (status === 503) setError(t('modules.assistant.unavailable'))
+      else if (status === 429) setError(t('modules.assistant.rateLimited'))
+      else setError(t('modules.assistant.failed'))
     } finally {
       setLoading(false)
     }

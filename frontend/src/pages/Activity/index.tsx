@@ -72,7 +72,7 @@ export default function Activity() {
               filter === mod.id ? 'bg-purple-deep text-white' : 'bg-surface text-ink-soft hover:text-ink',
             )}
           >
-            {mod.name}
+            {t(`modules.${mod.id}.name`)}
           </button>
         ))}
       </div>

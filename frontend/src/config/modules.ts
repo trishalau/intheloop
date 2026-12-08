@@ -71,9 +71,9 @@ export const MODULES: ModuleConfig[] = [
   {
     id: 'sign-bridge',
     name: 'SignBridge',
-    description: 'Sign naturally and turn your signing into written messages.',
+    description: 'Communicate through camera-powered gesture shortcuts and personalised signs.',
     heroDescription:
-      'SignBridge is an ASL dictation assistant: sign naturally, review the recognised text, then copy, share or speak your message.',
+      'SignBridge turns supported hand gestures and your own saved signs into messages you can edit, copy, share, display or speak.',
     icon: Hand,
     route: '/sign-bridge',
     category: 'flagship',

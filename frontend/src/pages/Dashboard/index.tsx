@@ -25,6 +25,7 @@ const QUICK_PHRASES = [
 ]
 
 function FeatureCard({ module, ctaLabel }: { module: ModuleConfig; ctaLabel: string }) {
+  const { t } = useI18n()
   return (
     <Link
       to={module.route}
@@ -39,8 +40,8 @@ function FeatureCard({ module, ctaLabel }: { module: ModuleConfig; ctaLabel: str
         <module.icon size={28} className="text-purple-deep" aria-hidden="true" />
       </span>
       <div>
-        <h3 className="text-xl font-bold text-ink">{module.name}</h3>
-        <p className="mt-1.5 text-ink-soft leading-relaxed">{module.description}</p>
+        <h3 className="text-xl font-bold text-ink">{t(`modules.${module.id}.name`)}</h3>
+        <p className="mt-1.5 text-ink-soft leading-relaxed">{t(`modules.${module.id}.description`)}</p>
       </div>
       <span className="mt-auto inline-flex items-center gap-2 font-semibold text-purple-deep">
         {ctaLabel}
@@ -51,6 +52,7 @@ function FeatureCard({ module, ctaLabel }: { module: ModuleConfig; ctaLabel: str
 }
 
 function EverydayCard({ module }: { module: ModuleConfig }) {
+  const { t } = useI18n()
   return (
     <Link
       to={module.route}
@@ -60,8 +62,8 @@ function EverydayCard({ module }: { module: ModuleConfig }) {
         <module.icon size={22} className="text-purple-deep" aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <h3 className="font-bold text-ink">{module.name}</h3>
-        <p className="mt-1 text-sm text-ink-soft leading-relaxed">{module.description}</p>
+        <h3 className="font-bold text-ink">{t(`modules.${module.id}.name`)}</h3>
+        <p className="mt-1 text-sm text-ink-soft leading-relaxed">{t(`modules.${module.id}.description`)}</p>
       </div>
     </Link>
   )

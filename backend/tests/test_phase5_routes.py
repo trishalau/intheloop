@@ -60,6 +60,45 @@ class TestVoiceRoutes:
         assert response.status_code == 503
         assert response.get_json()["error"]["code"] == "AI_UNAVAILABLE"
 
+    def test_process_rejects_audio_over_vercel_request_limit(self, client):
+        data = {"file": (io.BytesIO(b"x" * (4 * 1024 * 1024 + 1)), "message.wav", "audio/wav")}
+        response = client.post("/api/voice-messages/process", data=data, content_type="multipart/form-data")
+        assert response.status_code == 413
+        assert "4 MB" in response.get_json()["error"]["message"]
+
+    def test_analyse_requires_transcript(self, client):
+        response = client.post("/api/voice-messages/analyse", json={})
+        assert response.status_code == 400
+
+    def test_analyse_unconfigured_honest_503(self, client):
+        response = client.post("/api/voice-messages/analyse", json={"transcript": "Hello"})
+        assert response.status_code == 503
+        assert response.get_json()["error"]["code"] == "AI_UNAVAILABLE"
+
+    def test_process_transcribes_without_waiting_for_analysis_and_normalizes_m4a(self, client, monkeypatch):
+        from types import SimpleNamespace
+
+        received = {}
+        monkeypatch.setattr("app.routes.voice.get_gemini_service", lambda: SimpleNamespace(configured=True))
+        monkeypatch.setattr(
+            "app.routes.voice.voice_service.transcribe_audio",
+            lambda audio, mime: received.update(mime=mime) or {"transcript": "Hello", "language": "en"},
+        )
+
+        def unexpected_analysis(*_args, **_kwargs):
+            raise AssertionError("analysis should be a separate request")
+
+        monkeypatch.setattr("app.routes.voice.voice_service.analyse_voice_message", unexpected_analysis)
+        data = {
+            "file": (io.BytesIO(b"m4a-audio"), "message.m4a", "audio/x-m4a"),
+            "analyse": "false",
+        }
+        response = client.post("/api/voice-messages/process", data=data, content_type="multipart/form-data")
+        assert response.status_code == 200
+        assert response.get_json()["data"]["transcript"] == "Hello"
+        assert response.get_json()["data"]["analysis"] is None
+        assert received["mime"] == "audio/mp4"
+
     def test_whatsapp_ogg_extension_accepted(self, client):
         """WhatsApp voice exports are OGG/Opus — validation must accept them."""
         data = {"file": (io.BytesIO(b"OggS-fake-opus-data"), "msg.opus", "audio/opus")}
@@ -117,6 +156,36 @@ class TestAssistantRoutes:
         response = client.post("/api/assistant/chat", json={"message": "What sounds did I hear today?"})
         assert response.status_code == 503
         assert response.get_json()["error"]["code"] == "AI_UNAVAILABLE"
+
+    def test_chat_uses_fast_flash_lite_models(self, client, monkeypatch):
+        from app.services.gemini_service import FAST_TEXT_MODEL_CHAIN, FAST_TEXT_REQUEST_TIMEOUT_SECONDS
+
+        captured = {}
+
+        class FakeGemini:
+            configured = True
+
+            def generate(self, prompt, system_prompt=None, *, models=None, timeout_seconds=None):
+                captured.update(models=models, timeout=timeout_seconds)
+                return "Hello!"
+
+        monkeypatch.setattr("app.routes.assistant.get_gemini_service", lambda: FakeGemini())
+        response = client.post("/api/assistant/chat", json={"message": "Hello"})
+        assert response.status_code == 200
+        assert response.get_json()["data"]["answer"] == "Hello!"
+        assert captured == {"models": FAST_TEXT_MODEL_CHAIN, "timeout": FAST_TEXT_REQUEST_TIMEOUT_SECONDS}
+
+    def test_chat_explains_rejected_gemini_key(self, client, monkeypatch):
+        class FakeGemini:
+            configured = True
+
+            def generate(self, *_args, **_kwargs):
+                raise RuntimeError("Gemini request rejected (HTTP 403)")
+
+        monkeypatch.setattr("app.routes.assistant.get_gemini_service", lambda: FakeGemini())
+        response = client.post("/api/assistant/chat", json={"message": "Hello"})
+        assert response.status_code == 503
+        assert "API key" in response.get_json()["error"]["message"]
 
     def test_chat_accepts_context_and_history_shapes(self, client):
         """Valid shapes pass validation and reach the AI-unavailable gate."""

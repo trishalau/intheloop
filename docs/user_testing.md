@@ -9,15 +9,18 @@
 3. **SpeakForMe**: type a message and have it spoken; show the
    full-screen card to a hearing person; use two-way mode with a
    partner.
-4. **SignBridge**: record five examples of a personal sign, then check
-   recognition; edit and speak the message.
-5. **VoiceBridge**: receive a WhatsApp voice note, save/export it,
+4. **SignBridge Quick Gestures**: turn on the camera, hold a supported
+   gesture, review and confirm its configured phrase, then edit and speak the
+   message. Test that holding the gesture does not add duplicates.
+5. **SignBridge My Signs**: record personal sign samples, test a saved sign,
+   edit its phrase and delete it.
+6. **VoiceBridge**: receive a WhatsApp voice note, save/export it,
    upload, read the transcript and pick a suggested reply.
-6. **ClearVisit**: prepare clinic questions; run the During stage in a
+7. **ClearVisit**: prepare clinic questions; run the During stage in a
    (mock) appointment; generate the after-summary.
-7. **QueueSense**: with a partner announcing queue numbers, enter your
+8. **QueueSense**: with a partner announcing queue numbers, enter your
    number and confirm the visual alert fires only on the right match.
-8. **Loop Assistant**: ask "What sounds have been detected today?"
+9. **Loop Assistant**: ask "What sounds have been detected today?"
 
 ## Record per task
 

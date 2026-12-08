@@ -31,10 +31,10 @@ interface Capture {
   handSide: SignHandSide
 }
 
-const CUSTOM_SAMPLE_MS = 50
-const CUSTOM_MIN_WINDOW_FRAMES = 6
+const CUSTOM_SAMPLE_MS = 100
+const CUSTOM_MIN_WINDOW_FRAMES = 12
 const CUSTOM_MATCH_INTERVAL_MS = 150
-const MIN_CUSTOM_SAMPLE_FRAMES = 6
+const MIN_CUSTOM_SAMPLE_FRAMES = 8
 const MIN_LANDMARK_MOVEMENT = 0.018
 const MIN_SINGLE_POINT_MOVEMENT = 0.06
 
@@ -107,7 +107,7 @@ export class LocalAslSession {
     signs: CustomSign[],
     onToken: (token: LocalToken) => void,
     onStatus: (status: LocalStatus, message?: string) => void,
-    recognitionWindowMs = 1000,
+    recognitionWindowMs = 2600,
   ): Promise<LocalAslSession> {
     onStatus('loading')
     try {

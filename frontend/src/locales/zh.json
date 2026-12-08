@@ -69,7 +69,7 @@
   },
   "modules": {
     "hear-home": {
-      "name": "HearHome",
+      "name": "居家聆听",
       "description": "让周围的声音看得见。",
       "monitoringTitle": "声音监听",
       "start": "开始聆听",
@@ -116,10 +116,11 @@
         "ringingAndAlarms": "铃声与警报",
         "people": "人"
       },
-      "consent": "HearHome 是日常提醒助手，不能替代紧急警报。"
+      "consent": "HearHome 是日常提醒助手，不能替代紧急警报。",
+      "overview": "HearHome 会聆听家中的日常声音，例如门铃、敲门声或警报，并将其转为清晰的视觉提醒。"
     },
     "talk-together": {
-      "name": "TalkTogether",
+      "name": "一起交流",
       "description": "参与每一次对话。",
       "recognitionLanguage": "识别语言",
       "consentReminder": "开始前请告知所有人：选择混合模式时，实时麦克风音频会发送到 Google Gemini 进行转写。只有按下开始后才会开始发送。",
@@ -201,6 +202,7 @@
       "endedTitle": "对话已结束",
       "segments": "段",
       "finalSummary": "最终摘要",
+      "summaryGenerating": "转录已完成，正在后台生成对话摘要…",
       "export": "导出为文本",
       "copyTranscript": "复制记录",
       "newConversation": "新对话",
@@ -208,22 +210,21 @@
       "privacyNote": "选择混合模式时，实时麦克风音频会发送到 Gemini；免费方案中的数据可能用于改进 Google 产品。除非您请求翻译、AI 摘要或回答，应用会将记录保留在此设备上。",
       "languageAfterStart": "混合模式会自动识别英语、马来语、普通话和粤语，包括对话中的语言切换。",
       "mixLanguage": "混合（自动识别语言）",
-      "mixHint": "混合模式会引导 Gemini 识别英语、马来语、普通话和粤语，也能处理对话中的语言切换。"
+      "mixHint": "混合模式会引导 Gemini 识别英语、马来语、普通话和粤语，也能处理对话中的语言切换。",
+      "overview": "TalkTogether 为家庭和多人对话提供实时字幕、摘要和重点，让您不错过重要内容。"
     },
     "sign-bridge": {
       "name": "SignBridge",
-      "description": "自然地使用手语，把手语变成文字消息。",
-      "signLanguage": "手语",
-      "asl": "美国手语（ASL）",
-      "localLiveIntro": "实时识别会将手部形状和动作与您添加的手势进行匹配。系统只追踪手部，不识别人脸或说话者身份。",
+      "description": "通过摄像头手势快捷语和个人保存的手势进行交流。",
+      "localLiveIntro": "实时识别会将手部形状和动作与您添加的手势进行匹配。",
       "localLivePrivacy": "视频和手势示例都保存在这台设备上，并在此浏览器中进行匹配。",
       "mySignsTitle": "我的手势",
-      "mySignsHint": "添加“谢谢”或“我爱你”等手势。单手手势需要左右手各录制三个样本；样本只保存在这台设备上。",
+      "mySignsHint": "保存个人手势并为其设置短语。示例保存在此浏览器中。",
       "addCustomSign": "添加自己的手势",
       "customSignName": "手势名称",
       "customSignMissingName": "请先输入名称，再录制示例。",
       "customSignPlaceholder": "例如：谢谢",
-      "customSignTrainingHint": "如需多人使用，请让每位使用者都参与录制样本，以获得更好的识别效果。样本会使用正常、较慢和较快的速度。",
+      "customSignTrainingHint": "每次请按照下方加粗的指示完成动作，并保持手部在画面中，直到录制结束。单手手势需要每只手各录制 3 个样本。",
       "customSignModeLabel": "这个手势如何完成？",
       "customSignOneHand": "单手手势——训练左右手",
       "customSignBothHands": "双手一起完成",
@@ -235,20 +236,24 @@
       "customSignRequiredHandDetected": "已检测到所需的手",
       "customSignRequiredHandMissing": "请清楚展示所需的手再录制",
       "customSignLegacyHandHint": "这个已保存的手势缺少左右手样本。请删除并重新录制。",
-      "customSignSamplePaceHint": "本次手势请：",
+      "customSignSamplePaceHint": "样本",
       "customSignPaceNormal": "按平常速度完成手势",
       "customSignPaceSlower": "手势稍微慢一些",
       "customSignPaceFaster": "手势稍微快一些",
+      "customSignRecordingInstruction": "点击“录制”，完整做一次手势，并保持手部在画面中，直到 2 秒录制结束。",
       "trainingPreviewTitle": "实时摄像头预览",
       "trainingPreviewOff": "打开摄像头后，就能在这里看到你的手部。",
       "trainingPreviewInPanel": "实时预览显示在上方样本控制旁边。",
       "customSignTestTitle": "保存前先测试",
-      "customSignTestHint": "以平常速度测试手势。单手手势会分别用左右手各测试一次。测试不会加入样本。",
+      "customSignTestHint": "以平常速度测试手势。请跟随手部提示，并在提示更换时重复手势。测试不会加入样本。",
       "customSignTestButton": "测试手势",
       "customSignTestAgain": "再次测试",
       "customSignTestPassed": "已用所需的手识别出这个手势，可以保存了。",
+      "customSignTestPassedLeft": "已用左手识别出这个手势，可以保存了。",
+      "customSignTestPassedRight": "已用右手识别出这个手势，可以保存了。",
       "customSignTestFailed": "这次没有匹配到新手势。请重试；如果仍然失败，请重新录制一个样本。",
       "customSignTestMatchedOther": "这次被识别成已保存的手势：",
+      "customSignTestingWithHand": "现在请用{hand}做手势。",
       "customSignRecordingTest": "正在录制手势测试…",
       "customSignSamplesConsistent": "这些示例看起来一致，可以保存这个手势。",
       "customSignSamplesInconsistent": "有一个示例与其他示例差异较大。",
@@ -283,27 +288,50 @@
       "cameraUnavailable": "无法启动摄像头。",
       "flipCamera": "切换摄像头",
       "recognitionHoldHint": "SignBridge 识别手势时，请保持手部稳定。识别结果出现后，移动手部即可开始下一个手势。",
-      "recognitionConfidenceHint": "置信度低于 60% 的匹配将被忽略。",
       "recognitionFailed": "识别失败，请重试。",
-      "recognitionResults": "识别结果",
-      "noResultsYet": "识别出的文字将显示在这里",
-      "noResultsHint": "录制手语视频即可查看翻译。",
       "composer": "您的消息",
-      "composerHint": "识别的文字会添加到这里。可自由编辑——您的修改不会被覆盖。",
-      "composerPlaceholder": "您打手语时消息会显示在这里。您也可以直接输入。",
+      "composerHint": "确认后的手势短语会添加到这里。你可以编辑后再复制、分享或朗读。",
+      "composerPlaceholder": "你的信息会显示在这里。你也可以直接输入。",
       "segments": "识别的段落",
       "removeLast": "删除最后一段",
       "addSpace": "空格",
       "undo": "撤销",
       "clearMessage": "清空消息",
       "shareUnsupported": "此浏览器不支持分享。",
-      "privacy": "识别在您的浏览器本地运行——摄像头画面不会发送到任何地方。识别可能出错，不能替代专业手语翻译。",
+      "privacy": "手势识别和“我的手势”在浏览器本地运行。摄像头画面不会发送到 AI 服务。快捷手势是沟通快捷方式，不是手语翻译。",
       "translation": "翻译消息",
       "translatedLabel": "翻译结果",
-      "translateFailed": "AI 请求失败，请重试。"
+      "translateFailed": "AI 请求失败，请重试。",
+      "overview": "SignBridge 会将支持的手势和你保存的个人手势对应短语直接添加到信息中，你可以编辑、复制、分享、展示或朗读。",
+      "tagline": "你的手势。你的信息。你的方式。",
+      "modeLabel": "识别模式",
+      "quickMode": "快捷手势",
+      "mySignsMode": "我的手势",
+      "quickTitle": "快捷手势",
+      "quickIntro": "使用内置的七种手势，将对应短语直接添加到信息中。打开摄像头即可开始。",
+      "quickNotAsl": "这些是可自定义的手势快捷方式，不是 ASL 翻译。识别到的短语会自动添加，你可以随时编辑信息。",
+      "gestureStateIdle": "摄像头已关闭",
+      "gestureStateLoading": "正在加载模型",
+      "gestureStateReady": "正在识别",
+      "gestureStateError": "需要处理",
+      "detectedGesture": "检测到的手势",
+      "gestureWaiting": "做出一种支持的手势",
+      "confidence": "置信度",
+      "configurePhrases": "设置手势短语",
+      "phraseLabel": "沟通短语",
+      "saveMappings": "保存短语",
+      "mappingsSaved": "短语已保存",
+      "gestureSaveFailed": "无法在此设备上保存短语。",
+      "gestureLoading": "正在加载内置手势识别器…",
+      "gestureReady": "识别器已就绪。短暂保持手势，对应短语就会添加到信息中。",
+      "gestureCameraHint": "打开摄像头以开始本地手势识别。",
+      "startCamera": "打开摄像头",
+      "editPhrase": "编辑短语",
+      "saveEdit": "保存短语",
+      "phraseAddedToMessage": "已添加到信息"
     },
     "speak-for-me": {
-      "name": "SpeakForMe",
+      "name": "替我发声",
       "description": "通过文字和语音独立沟通。",
       "modes": {
         "speak": "朗读",
@@ -362,16 +390,17 @@
       },
       "addPhrase": "添加个人短语",
       "addPhrasePlaceholder": "输入新短语…",
-      "editPhrase": "编辑短语"
+      "editPhrase": "编辑短语",
+      "overview": "SpeakForMe 会把您输入的文字转换成清晰语音，并提供日常对话常用短语。"
     },
     "voice-bridge": {
-      "name": "VoiceBridge",
+      "name": "语音助手",
       "description": "通过转录和翻译理解语音消息。",
       "uploadTitle": "将语音消息拖放到这里",
-      "uploadHint": "或点按选择音频文件（MP3、WAV、M4A、OGG——最大 20 MB）",
+      "uploadHint": "或点按选择音频文件（MP3、WAV、M4A、OGG——最大 4 MB）",
       "browse": "选择音频文件",
       "invalidType": "不支持此文件类型。请选择音频文件。",
-      "invalidSize": "此文件过大。请选择小于 20 MB 的文件。",
+      "invalidSize": "此文件过大。请选择小于 4 MB 的文件。",
       "fileLabel": "已选择文件",
       "preview": "预览",
       "processing": "处理中…",
@@ -388,7 +417,8 @@
       "copy": "复制",
       "export": "导出",
       "process": "处理语音消息",
-      "processingHint": "正在转录和分析您的语音消息…",
+      "processingHint": "正在转录您的语音消息…",
+      "analysisLoading": "转录已完成，正在生成摘要和回复建议…",
       "noSpeech": "此音频中未找到可理解的语音。",
       "quickSummary": "快速摘要",
       "actionItems": "重要信息",
@@ -407,10 +437,11 @@
       "replyPlaceholder": "输入或选择回复…",
       "translatedLabel": "翻译结果",
       "analysisFailed": "转录已就绪，但无法生成 AI 摘要。",
-      "processFailed": "处理失败，请重试。"
+      "processFailed": "处理失败，请重试。",
+      "overview": "VoiceBridge 会转录并翻译收到的语音消息，整理重点并建议回复方式。"
     },
     "clear-visit": {
-      "name": "ClearVisit",
+      "name": "就诊助手",
       "description": "以无障碍沟通从容应对预约。",
       "before": "预约之前",
       "during": "预约期间",
@@ -483,13 +514,15 @@
       "unaskedQuestions": "要问的问题",
       "afterTitle": "预约摘要",
       "generateSummary": "生成摘要",
+      "summaryGenerating": "转录已保存，正在后台生成预约摘要…",
       "summaryTitle": "摘要",
       "confirmWithProfessional": "请与您的医疗专业人员确认重要细节。",
       "duringFirst": "请先在“期间”阶段进行预约对话。",
-      "sessionPrivacy": "选择“保存”后，预约详情会保存在此设备上。字幕和摘要仅保留在本会话中；请使用导出保存副本。"
+      "sessionPrivacy": "选择“保存”后，预约详情会保存在此设备上。字幕和摘要仅保留在本会话中；请使用导出保存副本。",
+      "overview": "ClearVisit 帮助您准备问题、实时跟进对话，并在就诊后整理清晰的笔记和后续事项。"
     },
     "queue-sense": {
-      "name": "QueueSense",
+      "name": "排队提醒",
       "description": "跟上叫号和公共广播。",
       "yourNumber": "您的排队号码",
       "numberPlaceholder": "例如 42",
@@ -519,7 +552,8 @@
       "history": "广播历史",
       "historyEmpty": "识别到的广播将显示在这里。",
       "consent": "QueueSense 是辅助工具，并非保证检测的系统——也请留意显示屏。",
-      "queue": "排队号"
+      "queue": "排队号",
+      "overview": "QueueSense 会聆听公共广播，识别您的排队号码，并在叫到号码时提醒您。"
     },
     "assistant": {
       "name": "Loop Assistant",
@@ -531,6 +565,7 @@
       "clear": "清空对话",
       "inputPlaceholder": "随便问…",
       "unavailable": "Loop Assistant 需要在服务器上配置 Gemini API 密钥。",
+      "rateLimited": "Gemini 正忙或已达到请求限制。请稍等片刻再试。",
       "failed": "无法联系助手，请重试。",
       "suggestions": {
         "soundsToday": "今天检测到什么声音？",
@@ -630,8 +665,8 @@
         "text": "英语、马来语、普通话和粤语的实时字幕，还有“帮我补上”摘要和基于实际对话内容的问答。"
       },
       "signbridge": {
-        "title": "SignBridge — 打手语，不打字",
-        "text": "用摄像头进行 ASL 字母拼写（A–Z），识别出的字母自动组成您的消息。识别在您的设备上运行，还可以添加您的个人手语。"
+        "title": "SignBridge — 你的手势，你的信息",
+        "text": "选择内置摄像头手势来建议短语，或创建个人手势。检查并编辑信息，然后复制、分享、展示或朗读。快捷手势是沟通快捷方式，不是手语翻译。"
       },
       "speakforme": {
         "title": "SpeakForMe — 用您的方式表达",
@@ -663,7 +698,7 @@
     },
     "stored": {
       "title": "存储哪些内容",
-      "text": "仅存储您的偏好设置（语言、文字大小、通知设置）、保存的短语和简短的活动标题——全部在本浏览器的本地存储中。音频、视频和对话记录不会被存储。清除浏览器数据即可删除全部内容。"
+      "text": "此浏览器的本地存储仅保存偏好设置（语言、文字大小、通知设置）、保存的短语、个人手势示例和简短活动标题。识别摄像头画面在浏览器本地处理，不会发送到服务器。音频、录制内容和对话记录不会被保存。"
     },
     "delete": {
       "title": "如何删除您的数据",

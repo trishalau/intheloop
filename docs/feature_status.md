@@ -10,9 +10,8 @@ Legend: ✅ functional & verified · 🧪 functional, needs real-device/multi-us
 | **HearHome** sound recognition | ✅ | Browser-side TensorFlow.js YAMNet, local audio processing, 15 categories, notifications, history and preferences. First visit downloads the static model; later visits use the browser cache. |
 | **TalkTogether** live captions | ✅ | Web Speech API, EN/MS/ZH/Cantonese + Mix (Gemini live auto-detect). Chrome/Edge; Firefox typed-only. |
 | TalkTogether Catch Me Up / Ask | ✅ | Gemini, grounded, verified live with the real key. |
-| **SignBridge** personal signs | 🧪 | User-recorded sign examples matched locally in the browser with MediaPipe landmarks. |
-| SignBridge frame recognition | ✅ | Gemini sampled-frames mode (needs `GEMINI_API_KEY`). |
-| SignBridge live ASL streaming | ❌ | Requires provider client-key architecture; documented. |
+| **SignBridge Quick Gestures** | 🧪 | Pretrained MediaPipe Gesture Recognizer; seven gesture shortcuts with confidence filtering, stability checks and phrase confirmation. Needs live-device camera testing. |
+| **SignBridge My Signs** | 🧪 | Personal gesture examples and phrase labels are matched locally in the browser. |
 | **SpeakForMe** TTS + phrases | ✅ | Three modes, phrase library, full-screen cards. |
 | **VoiceBridge** transcription | ✅ | Gemini audio input — verified live (real transcript). Prompt hardened against silence hallucination. |
 | VoiceBridge analysis + replies | ✅ | Structured analysis, 3 reply drafts, translation. |

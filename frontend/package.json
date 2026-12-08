@@ -6,11 +6,13 @@
   "scripts": {
     "dev": "vite",
     "prepare:signbridge-assets": "node scripts/fetch-signbridge-assets.mjs",
+    "prepare:litert-assets": "node scripts/copy-litert-assets.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@litertjs/core": "^2.6.0",
     "@mediapipe/tasks-vision": "^1.2.3",
     "@tensorflow/tfjs": "^4.22.0",
     "clsx": "^2.1.1",

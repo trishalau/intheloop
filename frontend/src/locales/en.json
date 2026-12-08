@@ -116,7 +116,8 @@
         "ringingAndAlarms": "Ringing and alarms",
         "people": "People"
       },
-      "consent": "HearHome is an everyday awareness assistant, not an emergency alarm."
+      "consent": "HearHome is an everyday awareness assistant, not an emergency alarm.",
+      "overview": "HearHome listens for everyday sounds around your home — like a doorbell, knock or alarm — and turns them into clear visual notifications."
     },
     "talk-together": {
       "name": "TalkTogether",
@@ -201,6 +202,7 @@
       "endedTitle": "Conversation ended",
       "segments": "segments",
       "finalSummary": "Final summary",
+      "summaryGenerating": "Transcript ready. Preparing the conversation summary in the background…",
       "export": "Export as text",
       "copyTranscript": "Copy transcript",
       "newConversation": "New conversation",
@@ -208,22 +210,21 @@
       "privacyNote": "When Mix is selected, live microphone audio is streamed to Gemini and may be used to improve Google products on the free tier. The app keeps the transcript on this device unless you request a translation, AI summary or answer.",
       "languageAfterStart": "Mix automatically detects English, Malay, Mandarin and Cantonese, including when speakers switch languages.",
       "mixLanguage": "Mix (automatic language detection)",
-      "mixHint": "Mix guides Gemini toward English, Malay, Mandarin and Cantonese, including when you switch languages."
+      "mixHint": "Mix guides Gemini toward English, Malay, Mandarin and Cantonese, including when you switch languages.",
+      "overview": "TalkTogether provides live captions for family and group conversations, with summaries and key points so you never miss out."
     },
     "sign-bridge": {
       "name": "SignBridge",
-      "description": "Sign naturally and turn your signing into written messages.",
-      "signLanguage": "Sign language",
-      "asl": "American Sign Language (ASL)",
-      "localLiveIntro": "Live recognition matches hand shape and movement against signs you add here. It uses hand tracking only—not faces or signer identity.",
+      "description": "Communicate through camera-powered gesture shortcuts and personalised signs.",
+      "localLiveIntro": "Live recognition matches hand shape and movement against signs you add here.",
       "localLivePrivacy": "Video and sign examples stay on this device. Your saved signs are matched in this browser.",
-      "mySignsTitle": "My signs",
-      "mySignsHint": "Add a sign such as “Thank you” or “I love you”. One-handed signs need three samples from each hand; they stay on this device.",
+      "mySignsTitle": "My Signs",
+      "mySignsHint": "Save personal gestures with a phrase you choose. Your examples stay in this browser.",
       "addCustomSign": "Add your own sign",
       "customSignName": "Sign name",
       "customSignMissingName": "Enter a name before recording examples.",
       "customSignPlaceholder": "e.g. Thank you",
-      "customSignTrainingHint": "For best results across people, have each signer contribute examples. Samples use normal, slower and faster paces.",
+      "customSignTrainingHint": "Follow the bold instruction below for each sample. Keep your hand in view until recording finishes. One-handed signs need 3 samples from each hand.",
       "customSignModeLabel": "How is this sign made?",
       "customSignOneHand": "One hand — train left and right",
       "customSignBothHands": "Both hands together",
@@ -235,20 +236,24 @@
       "customSignRequiredHandDetected": "required hand detected",
       "customSignRequiredHandMissing": "show the required hand clearly to record",
       "customSignLegacyHandHint": "This saved sign is missing the required left and right hand samples. Delete and recreate it.",
-      "customSignSamplePaceHint": "For this sample:",
+      "customSignSamplePaceHint": "Sample",
       "customSignPaceNormal": "Sign at your usual speed",
       "customSignPaceSlower": "Make the sign a little slower",
       "customSignPaceFaster": "Make the sign a little faster",
+      "customSignRecordingInstruction": "Press Record, do the sign once, and keep your hand visible until the 2-second recording finishes.",
       "trainingPreviewTitle": "Live camera preview",
       "trainingPreviewOff": "Turn on the camera to see your hand here.",
       "trainingPreviewInPanel": "Your live preview is beside the sample controls above.",
       "customSignTestTitle": "Check it before saving",
-      "customSignTestHint": "Test the sign at normal speed. One-hand signs are tested once with each hand. Tests are not added to your samples.",
+      "customSignTestHint": "Test the sign at normal speed. Follow the hand prompt and repeat the sign when it changes. Tests are not added to your samples.",
       "customSignTestButton": "Test sign",
       "customSignTestAgain": "Test again",
       "customSignTestPassed": "It recognized your sign with the required hand or hands. You can save it.",
+      "customSignTestPassedLeft": "It recognized this sign with your left hand. You can save it.",
+      "customSignTestPassedRight": "It recognized this sign with your right hand. You can save it.",
       "customSignTestFailed": "It did not match this sign. Try again; if it keeps failing, re-record an example.",
       "customSignTestMatchedOther": "It matched this saved sign instead:",
+      "customSignTestingWithHand": "Now sign with your {hand}.",
       "customSignRecordingTest": "Recording test sign…",
       "customSignSamplesConsistent": "The examples look consistent. You can save this sign.",
       "customSignSamplesInconsistent": "One example differs quite a bit from the others.",
@@ -283,24 +288,47 @@
       "cameraUnavailable": "The camera could not be started.",
       "flipCamera": "Switch camera",
       "recognitionHoldHint": "Hold your hand steady while SignBridge recognizes the sign. After it appears, move your hand to begin the next sign.",
-      "recognitionConfidenceHint": "Matches below 60% confidence are ignored.",
       "recognitionFailed": "Recognition failed. Please try again.",
-      "recognitionResults": "Recognition results",
-      "noResultsYet": "Recognised text will appear here",
-      "noResultsHint": "Record a signing video to see the translation.",
       "composer": "Your message",
-      "composerHint": "Recognised text is added here. Edit freely — your changes are never overwritten.",
-      "composerPlaceholder": "Your message will appear here as you sign. You can also type.",
+      "composerHint": "Confirmed gesture phrases are added here. Edit freely before copying, sharing or speaking.",
+      "composerPlaceholder": "Your message will appear here. You can also type.",
       "segments": "recognised segments",
       "removeLast": "Remove last",
       "addSpace": "Space",
       "undo": "Undo",
       "clearMessage": "Clear message",
       "shareUnsupported": "Sharing is not supported in this browser.",
-      "privacy": "Recognition runs locally in your browser — your camera video is not sent anywhere. Recognition can make mistakes and is not a replacement for a qualified interpreter.",
+      "privacy": "Gesture recognition and saved My Signs run locally in your browser. Camera frames are not sent to an AI service. Quick Gestures are shortcuts, not sign-language translation.",
       "translation": "Translate message",
       "translatedLabel": "Translated",
-      "translateFailed": "The AI request failed. Please try again."
+      "translateFailed": "The AI request failed. Please try again.",
+      "overview": "SignBridge adds phrases from supported hand gestures and your own saved signs directly to messages you can edit, copy, share, display or speak.",
+      "tagline": "Your hands. Your message. Your way.",
+      "modeLabel": "Recognition mode",
+      "quickMode": "Quick Gestures",
+      "mySignsMode": "My Signs",
+      "quickTitle": "Quick Gestures",
+      "quickIntro": "Use seven built-in hand gestures to add their configured phrases directly to your message. Turn on your camera to begin.",
+      "quickNotAsl": "These are configurable gesture shortcuts, not ASL translations. Recognized phrases are added automatically; edit your message whenever you like.",
+      "gestureStateIdle": "Camera off",
+      "gestureStateLoading": "Loading model",
+      "gestureStateReady": "Recognizing",
+      "gestureStateError": "Needs attention",
+      "detectedGesture": "Detected gesture",
+      "gestureWaiting": "Show one supported hand gesture",
+      "confidence": "Confidence",
+      "configurePhrases": "Configure gesture phrases",
+      "phraseLabel": "Communication phrase",
+      "saveMappings": "Save phrases",
+      "mappingsSaved": "Phrases saved",
+      "gestureSaveFailed": "Could not save phrases on this device.",
+      "gestureLoading": "Loading the built-in gesture recognizer…",
+      "gestureReady": "Gesture recognizer is ready. Hold a gesture briefly and its phrase will be added to your message.",
+      "gestureCameraHint": "Turn on the camera to start local gesture recognition.",
+      "startCamera": "Start camera",
+      "editPhrase": "Edit phrase",
+      "saveEdit": "Save phrase",
+      "phraseAddedToMessage": "Added to your message"
     },
     "speak-for-me": {
       "name": "SpeakForMe",
@@ -362,16 +390,17 @@
       },
       "addPhrase": "Add a personal phrase",
       "addPhrasePlaceholder": "Type a new phrase…",
-      "editPhrase": "Edit phrase"
+      "editPhrase": "Edit phrase",
+      "overview": "SpeakForMe turns what you type into clear speech, with quick phrases you use every day — so conversations flow both ways."
     },
     "voice-bridge": {
       "name": "VoiceBridge",
       "description": "Understand voice messages through transcription and translation.",
       "uploadTitle": "Drop a voice message here",
-      "uploadHint": "or tap to choose an audio file (MP3, WAV, M4A, OGG — up to 20 MB)",
+      "uploadHint": "or tap to choose an audio file (MP3, WAV, M4A, OGG — up to 4 MB)",
       "browse": "Choose audio file",
       "invalidType": "This file type is not supported. Please choose an audio file.",
-      "invalidSize": "This file is too large. Please choose a file under 20 MB.",
+      "invalidSize": "This file is too large. Please choose a file under 4 MB.",
       "fileLabel": "Selected file",
       "preview": "Preview",
       "processing": "Processing…",
@@ -388,7 +417,8 @@
       "copy": "Copy",
       "export": "Export",
       "process": "Process Voice Message",
-      "processingHint": "Transcribing and analysing your voice message…",
+      "processingHint": "Transcribing your voice message…",
+      "analysisLoading": "Transcript ready. Preparing a summary and suggested replies…",
       "noSpeech": "No understandable speech was found in this audio.",
       "quickSummary": "Quick summary",
       "actionItems": "Important information",
@@ -407,7 +437,8 @@
       "replyPlaceholder": "Write or pick a reply…",
       "translatedLabel": "Translated",
       "analysisFailed": "The transcript is ready, but the AI summary could not be generated.",
-      "processFailed": "Processing failed. Please try again."
+      "processFailed": "Processing failed. Please try again.",
+      "overview": "VoiceBridge transcribes and translates voice messages you receive, highlights the important parts and suggests how to reply."
     },
     "clear-visit": {
       "name": "ClearVisit",
@@ -483,10 +514,12 @@
       "unaskedQuestions": "Questions to ask",
       "afterTitle": "Appointment summary",
       "generateSummary": "Generate summary",
+      "summaryGenerating": "Transcript saved. Preparing the appointment summary in the background…",
       "summaryTitle": "Summary",
       "confirmWithProfessional": "Please confirm important details with your healthcare professional.",
       "duringFirst": "Run the appointment conversation in the During stage first.",
-      "sessionPrivacy": "Appointment details are saved on this device when you choose Save. Captions and summaries stay in this session; use Export to save a copy."
+      "sessionPrivacy": "Appointment details are saved on this device when you choose Save. Captions and summaries stay in this session; use Export to save a copy.",
+      "overview": "ClearVisit helps you prepare questions, follow the conversation live and leave every appointment with clear notes and next steps."
     },
     "queue-sense": {
       "name": "QueueSense",
@@ -519,7 +552,8 @@
       "history": "Announcement history",
       "historyEmpty": "Recognised announcements will appear here.",
       "consent": "QueueSense is a helpful assistant, not a guaranteed detection system — please keep an eye on the display too.",
-      "queue": "queue"
+      "queue": "queue",
+      "overview": "QueueSense listens to public announcements, spots your queue number and alerts you the moment it is called."
     },
     "assistant": {
       "name": "Loop Assistant",
@@ -531,6 +565,7 @@
       "clear": "Clear conversation",
       "inputPlaceholder": "Ask anything…",
       "unavailable": "The Loop Assistant needs a Gemini API key configured on the server.",
+      "rateLimited": "Gemini is busy or its request limit has been reached. Please wait a moment and try again.",
       "failed": "The assistant could not be reached. Please try again.",
       "suggestions": {
         "soundsToday": "What sounds have been detected today?",
@@ -630,8 +665,8 @@
         "text": "Live captions in English, Bahasa Melayu, Mandarin and Cantonese, with Catch Me Up summaries of what you missed and answers grounded in what was actually said."
       },
       "signbridge": {
-        "title": "SignBridge — sign, don't type",
-        "text": "Spell in ASL fingerspelling (A–Z) using your camera and the recognised letters build your message. Recognition runs on your device. You can also add your own personal signs."
+        "title": "SignBridge — your hands, your message",
+        "text": "Choose a built-in camera gesture to suggest a phrase, or create a personal sign. Review and edit the message, then copy, share, display or speak it. Quick Gestures are shortcuts, not sign-language translations."
       },
       "speakforme": {
         "title": "SpeakForMe — say it your way",
@@ -663,7 +698,7 @@
     },
     "stored": {
       "title": "What is stored",
-      "text": "Only your preferences (language, text size, notification settings), your saved phrases, and short activity titles — all in this browser's local storage. Audio, video and conversation transcripts are never stored. Clearing your browser data removes everything."
+      "text": "Only your preferences (language, text size, notification settings), saved phrases, personal sign examples and short activity titles are stored in this browser's local storage. Recognition camera frames are processed in the browser and not sent to the server. Audio, recordings and conversation transcripts are not stored."
     },
     "delete": {
       "title": "How to delete your data",

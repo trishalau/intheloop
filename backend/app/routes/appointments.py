@@ -10,7 +10,11 @@ import logging
 from flask import Blueprint, request
 
 from app.services.conversation_prompts import GROUND_RULES, parse_json_response
-from app.services.gemini_service import get_gemini_service
+from app.services.gemini_service import (
+    FAST_TEXT_MODEL_CHAIN,
+    FAST_TEXT_REQUEST_TIMEOUT_SECONDS,
+    get_gemini_service,
+)
 from app.utils.responses import error, ok
 from app.utils.validators import get_json_body
 
@@ -114,7 +118,12 @@ def summarise():
         )
 
     try:
-        raw = gemini.generate("\n".join(prompt_parts), system_prompt=SUMMARY_PROMPT)
+        raw = gemini.generate(
+            "\n".join(prompt_parts),
+            system_prompt=SUMMARY_PROMPT,
+            models=FAST_TEXT_MODEL_CHAIN,
+            timeout_seconds=FAST_TEXT_REQUEST_TIMEOUT_SECONDS,
+        )
     except Exception:  # noqa: BLE001
         return error("The AI service is unreachable.", 502, code="AI_UNAVAILABLE")
 

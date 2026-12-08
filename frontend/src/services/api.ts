@@ -9,7 +9,10 @@
 const BASE_URL = import.meta.env.PROD
   ? ''
   : (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000')
-const DEFAULT_TIMEOUT_MS = 15_000
+// App POST endpoints are AI-backed and can use one fast fallback attempt.
+// Keep the browser open long enough to receive that result (Vercel functions
+// have a 45-second ceiling).
+const DEFAULT_TIMEOUT_MS = 35_000
 
 export class ApiError extends Error {
   status: number
@@ -116,10 +119,18 @@ export const api = {
     })
   },
 
-  async uploadFile<T>(path: string, file: File | Blob, signal?: AbortSignal, filename?: string, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
+  async uploadFile<T>(
+    path: string,
+    file: File | Blob,
+    signal?: AbortSignal,
+    filename?: string,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    fields: Record<string, string> = {},
+  ): Promise<T> {
     const form = new FormData()
     const name = filename ?? (file instanceof File ? file.name : 'chunk.webm')
     form.append('file', file, name)
+    Object.entries(fields).forEach(([key, value]) => form.append(key, value))
     const body = await request<Envelope<T>>(path, { method: 'POST', body: form, isFile: true, signal, timeoutMs })
     return body.data as T
   },

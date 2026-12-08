@@ -28,7 +28,7 @@ My mom is deaf, so her daily struggles have deeply inspired me. I wanted to buil
 | --- | --- | --- |
 | **HearHome** | Turns selected household sounds—such as door knocks, doorbells, ringing alerts, alarms and nearby speech—into visual alerts and a sound history. | React microphone controls and `MediaRecorder`; **TensorFlow.js YAMNet** runs on the visitor's device. |
 | **TalkTogether** | Shows live captions, supports English, Malay, Mandarin and Cantonese, and offers translation, conversation summaries and transcript questions. | Browser **Web Speech API** for selected recognition languages; **Gemini Live** for Mix transcription; Flask API and Gemini for AI summaries, Q&A and translation. |
-| **SignBridge — ASL dictation** | Create and save your own signs, then reuse them. When a saved sign is recognized, its English text is added to a message you can compose, edit and share. One-handed signs can be trained with samples from both hands. | **MediaPipe Hand Landmarker** and a local sample-matching model; Gemini through the Flask backend for experimental camera/video recognition. Custom-sign recognition is experimental and is not a full ASL interpreter. |
+| **SignBridge — visual communication** | Use seven pretrained camera gesture shortcuts with configurable phrases, or create personal gestures in My Signs. Recognized phrases are added directly to the message, which you can edit, copy, share, display or speak. | **Google MediaPipe Gesture Recognizer** and MediaPipe Tasks Vision run locally in the browser; personal sign matching stays on-device. |
 | **SpeakForMe** | Turns typed messages and quick phrases into speech, and supports a typed-and-spoken two-way conversation. | Browser **Speech Synthesis API** for text-to-speech; browser speech recognition for spoken replies; local storage for personal phrases. |
 | **VoiceBridge** | Transcribes uploaded voice messages, summarizes useful details and suggests replies. | Flask audio-upload API; **Gemini** for transcription, analysis, translation and reply suggestions; browser speech synthesis for listening to text. |
 | **ClearVisit** | Helps prepare for an appointment, follow it with captions, keep notes and make a summary. Appointment details can be saved locally or added to a calendar. | React appointment workflow; browser speech recognition; Flask/Gemini for requested summaries; browser local storage and downloadable calendar files. |
@@ -40,7 +40,7 @@ My mom is deaf, so her daily struggles have deeply inspired me. I wanted to buil
 - Adjustable text size, high contrast, reduced motion and responsive layouts.
 - English, Bahasa Melayu and Chinese interface translations.
 - Microphone and camera features start only when the user chooses to start them.
-- SignBridge's personal sign samples are stored and matched in the browser.
+- SignBridge's Quick Gestures and personal My Signs recognition run locally in the browser. Camera frames are not sent to Gemini.
 - HearHome classifies microphone audio on the visitor's device with TensorFlow.js. Audio chunks are not uploaded or stored. The first visit downloads the model files; the browser keeps a local cached copy for later visits.
 - Gemini requests for summaries, Q&A, uploaded audio and sampled video frames go through the Flask backend. TalkTogether Mix streams microphone audio from the browser to Gemini using a short-lived token created by the backend.
 - Browser speech recognition support varies. In Chrome or Edge, speech may be processed by the browser's speech service; check the browser's privacy settings.
@@ -99,7 +99,7 @@ The hosted app already has its Gemini key configured on the backend. Do not put 
 
 HearHome's TensorFlow.js YAMNet model files and class map are included under `frontend/public/models/yamnet/` and served as static files. On first use, the browser loads the model and caches it locally; later visits can use the cached copy. An internet connection is needed for the initial app/model download. The model is provided under Apache 2.0; see its included license.
 
-SignBridge uses a MediaPipe hand model and WASM runtime that are already included under `frontend/public/signbridge/vendor/`; `npm install` installs the matching MediaPipe package. You do not need to download these separately. No other model files need to be downloaded manually.
+SignBridge's MediaPipe Gesture Recognizer model, MediaPipe Tasks Vision WASM files and hand-landmark model are included under `frontend/public/signbridge/`. `npm install` installs the runtime package and `npm run build` builds the app. If you refresh the MediaPipe assets, run `npm run prepare:signbridge-assets` from `frontend` to copy the matching non-module WASM loader and download the hand model. No Gemini key or separate ASL model download is needed for SignBridge. Recognized gestures add their configured phrases directly to the message; stability checks prevent repeats while the same pose is held. The previous 250-class ASL model is retained in the repository for future development and is not loaded by the app.
 
 HearHome does not depend on the backend diagnostic sound-classification route. Its YAMNet model runs in the browser, avoiding a large TensorFlow install in the hosted Flask API.
 
@@ -107,8 +107,8 @@ HearHome does not depend on the backend diagnostic sound-classification route. I
 
 - **Frontend:** [React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vite.dev/), [Tailwind CSS](https://tailwindcss.com/), [React Router](https://reactrouter.com/), [Lucide](https://lucide.dev/) icons and [OpenCC-JS](https://github.com/nk2028/opencc-js) for Simplified Chinese captions.
 - **Backend and hosting:** [Python](https://www.python.org/), [Flask](https://flask.palletsprojects.com/), Flask-CORS, Requests and [Vercel](https://vercel.com/docs).
-- **On-device/browser features:** [TensorFlow.js](https://www.tensorflow.org/js), [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker), and browser APIs for speech recognition and synthesis, audio, recording and local storage.
-- **AI and sound models:** [Google Gemini API](https://ai.google.dev/gemini-api/docs) for selected language and media tasks; [YAMNet](https://tfhub.dev/google/yamnet/1) for environmental sound classification.
+- **On-device/browser features:** [TensorFlow.js](https://www.tensorflow.org/js), [Google LiteRT.js](https://github.com/google-ai-edge/LiteRT/tree/main/litert/js), [MediaPipe Tasks Vision](https://ai.google.dev/edge/mediapipe/solutions/vision), and browser APIs for speech recognition and synthesis, audio, recording and local storage.
+- **AI and sound models:** [Google Gemini API](https://ai.google.dev/gemini-api/docs) for selected language and media tasks; [YAMNet](https://tfhub.dev/google/yamnet/1) for environmental sound classification; the [Kaggle ASL Signs 1st-place model](https://huggingface.co/sign/kaggle-asl-signs-1st-place), retained in the repository but not used by the current SignBridge workflow.
 
 ## Project structure
 

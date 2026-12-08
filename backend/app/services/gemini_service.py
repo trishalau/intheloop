@@ -16,12 +16,16 @@ logger = logging.getLogger(__name__)
 # connectivity checks and a minimal, dependency-free request path.
 _TIMEOUT_BUFFER_SECONDS = 5
 
-# Model fallback chain (tried in order on 404/429/503). Model availability
-# varies by account tier and deprecation over time — the configured model is
-# always tried first, then multimodal-capable fallback models.
+# Flash-Lite models return quickly for chat, summaries, translation and
+# rewriting. A configured model remains available as the final fallback.
+FAST_TEXT_MODEL_CHAIN = [
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+]
+FAST_TEXT_REQUEST_TIMEOUT_SECONDS = 10
 MODEL_FALLBACK_CHAIN = [
     "gemini-3.8-flash",
-    "gemini-3.5-flash-lite",
 ]
 ASL_LIVE_MODEL = "gemini-3.5-flash-lite"
 ASL_LIVE_FALLBACK_MODELS = ["gemini-3.8-flash"]
@@ -99,7 +103,7 @@ class GeminiService:
             body["system_instruction"] = {"parts": [{"text": system_prompt}]}
 
         model_chain = models or self._model_chain()
-        request_timeout = timeout_seconds if timeout_seconds is not None else self.timeout_seconds + _TIMEOUT_BUFFER_SECONDS
+        request_timeout = timeout_seconds if timeout_seconds is not None else FAST_TEXT_REQUEST_TIMEOUT_SECONDS
         last_error: Exception | None = None
         for model in model_chain:
             try:
@@ -131,11 +135,20 @@ class GeminiService:
                     )
                 except (KeyError, TypeError) as exc:
                     raise RuntimeError("Unexpected Gemini response shape") from exc
+            except requests.HTTPError as exc:
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                # Invalid credentials or malformed requests will not be fixed
+                # by trying another model. Fail quickly and keep the status
+                # available to the route for a useful user-facing message.
+                raise RuntimeError(f"Gemini request rejected (HTTP {status or 'unknown'})") from exc
+            except requests.Timeout as exc:
+                logger.warning("gemini request to %s timed out", model)
+                last_error = RuntimeError("Gemini request timed out")
             except requests.RequestException as exc:
                 # Network/timeout — also fall through to the next model.
                 # Do not log exception text: requests may include credential URLs.
                 logger.warning("gemini request to %s failed (%s)", model, type(exc).__name__)
-                last_error = RuntimeError(f"Gemini request to {model} failed ({type(exc).__name__})")
+                last_error = RuntimeError("Gemini service could not be reached")
         raise last_error or RuntimeError("Gemini request failed")
 
     def recognize_asl_frames(self, frames: list[str], previous_label: str | None = None) -> str:
@@ -228,13 +241,13 @@ class GeminiService:
         )
         body = {"contents": [{"role": "user", "parts": parts}]}
         last_error: Exception | None = None
-        for model in self._model_chain():
+        for model in FAST_TEXT_MODEL_CHAIN:
             try:
                 response = requests.post(
                     self._endpoint(f"models/{model}:generateContent"),
                     params={"key": self.api_key},
                     json=body,
-                    timeout=max(self.timeout_seconds + _TIMEOUT_BUFFER_SECONDS, 45),
+                    timeout=16,
                 )
                 if response.status_code in (404, 429, 503):
                     last_error = RuntimeError(f"Gemini model {model} unavailable (HTTP {response.status_code})")
@@ -253,7 +266,9 @@ class GeminiService:
 
     def _model_chain(self) -> list[str]:
         """The configured model first, then known fallbacks."""
-        chain = [self.model]
+        chain = list(FAST_TEXT_MODEL_CHAIN)
+        if self.model not in chain:
+            chain.append(self.model)
         for fallback in MODEL_FALLBACK_CHAIN:
             if fallback not in chain:
                 chain.append(fallback)

@@ -2,11 +2,11 @@
 
 Status: **Phase 4 complete.** This document records the architecture,
 feasibility findings and known risks. Phase 2 added real YAMNet sound
-classification (HearHome) and the SignBridge ASL revision. Phase 3
-added the shared speech recognition engine, TalkTogether (live
-captions + Gemini Catch Me Up/Q&A) and the SpeakForMe three-mode
-communication experience. Phase 4 added experimental Gemini ASL recognition
-for recorded clips and sampled webcam frames; the backend keeps the API key.
+classification (HearHome). Phase 3 added the shared speech recognition
+engine, TalkTogether (live captions + Gemini Catch Me Up/Q&A) and the
+SpeakForMe three-mode communication experience. SignBridge has since pivoted
+to local MediaPipe gesture shortcuts and personal signs; its retired ASL
+recognition experiments are not loaded by the active UI.
 
 ## 1. System overview
 
@@ -138,37 +138,9 @@ AudioSet classes.
   is empty — AI features are fully implemented but report "needs
   GEMINI_API_KEY" until one is added to `backend/.env`.
 
-### 5.3 SignBridge (ASL dictation — REVISED Phase 2)
+### 5.3 SignBridge (visual communication)
 
-Scope changed: the primary user signs **American Sign Language**, so
-SignBridge is an experimental ASL message composition demo (video calling and
-BIM removed). Current live recognition uses a local MediaPipe landmark pipeline
-and browser-local sample matching for personal signs. Gemini remains available for recorded
-video frame recognition.
-Historical provider research:
-`docs/asl_provider_research.md`.
-
-The provider comparisons below are historical and are not used by the app:
-
-- ✅ **Sensifai SignTalk selected as primary Phase 4 provider** — verified
-  public API (POST v1/run, 1–12 webcam frames per call), self-service
-  keys, €0.05/call, 60 req/min, response includes translation + ASL
-  gloss + timeline + confidence, privacy policy = volatile-only
-  processing (no storage, no training). Blocker: latency unpublished.
-- ⚠️ **Sign-Speak (secondary):** public React SDK and marketing REST
-  endpoint exist, but real specs sit behind a signup wall, API pricing is
-  unpublished and the privacy policy grants perpetual retention + training
-  rights on submitted video. Only pursue after account verification.
-- ✅ **Offline fallbacks verified:** HuggingFace `kaggle-asl-signs-1st-place`
-  TFLite (MIT, 11 MB, 250 isolated signs) and Microsoft ASL Citizen
-  (MIT code, ~2,700 isolated signs, archived repo) — dictionary mode,
-  not conversational.
-- ✅ **Google DeepMind SL2T is a verified dead end** — no public API or
-  downloadable model (Pixel/Gboard feature only).
-- Architecture: `signRecognitionService` now exposes a provider
-  interface (initialise / startRecognition / onResult / stopRecognition)
-  with an honest "not connected" default until Phase 4 wires Sensifai
-  through a Flask proxy so keys stay server-side.
+SignBridge defaults to Quick Gestures: MediaPipe's pretrained Gesture Recognizer detects seven supported categories from the user's camera and maps them to configurable communication phrases. A stable, confident detection is shown for review before the person confirms it into the message composer. This is a configurable shortcut system, not sign-language translation. My Signs preserves optional local recognition of personal gestures. Recognition runs in the browser; camera frames are not sent to Gemini. See `docs/signbridge.md` for current model and interaction details.
 
 ## 5. Risks and blockers carried forward
 
@@ -192,9 +164,7 @@ The provider comparisons below are historical and are not used by the app:
 - **Phase 2:** browser-side TensorFlow.js YAMNet (static model assets, local
   caching, no audio upload); 1 s MediaRecorder chunk cadence. Optional backend
   classification remains for diagnostics.
-- **Phase 2:** SignBridge revised to ASL dictation; video calling code
-  removed; ASL provider abstraction prepared with Sensifai as Phase 4
-  primary.
+- **Phase 2:** SignBridge has since pivoted to local MediaPipe Quick Gestures and optional personal My Signs. The retained 250-class ASL model is not part of the active workflow.
 - **Phase 3:** Web Speech API as the speech provider (no backend hosting,
   live interim results); browser-processing flags are per-mode — echo
   cancellation ON for speech (feedback-loop prevention), OFF for
